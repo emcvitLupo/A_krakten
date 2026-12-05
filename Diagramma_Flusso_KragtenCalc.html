@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagramma di Flusso Operativo — KragtenCalc (Colori coordinati)</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --border: #e5e9f0;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --mono: 'Cascadia Code', 'Consolas', monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    padding: 20px;
+  }
+  .sheet {
+    max-width: 920px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+    padding: 22px 26px 24px;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #0f172a;
+  }
+  .btn:hover { background: #f8fafc; }
+  .btn-primary {
+    background: linear-gradient(135deg, #026aa2, #0f766e);
+    color: #fff;
+    border-color: transparent;
+  }
+  .btn-primary:hover { filter: brightness(1.07); }
+
+  .legend-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 14px;
+    font-size: 12px;
+  }
+  .legend-table th, .legend-table td {
+    padding: 6px 10px;
+    border: 1px solid #e2e8f0;
+    text-align: left;
+  }
+  .legend-table th {
+    background: #f8fafc;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+  }
+  .swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 700;
+  }
+  .swatch-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  @media print {
+    @page { size: A4 portrait; margin: 10mm; }
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <h1>Diagramma di Flusso Operativo — KragtenCalc</h1>
+        <p>Procedura guidata per il calcolo dell'incertezza (Kragten · Monte Carlo JCGM 101 · Conformità ILAC-G8).<br><strong>Ogni colore del diagramma corrisponde esattamente al colore dell'area da compilare nel software.</strong></p>
+      </div>
+      <div class="actions no-print">
+        <a href="KragtenCalc.html" class="btn">← Torna a KragtenCalc</a>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Stampa / Salva PDF (A4)</button>
+      </div>
+    </div>
+
+    <svg viewBox="0 0 820 790" style="width:100%; height:auto; display:block;">
+      <defs>
+        <marker id="fcArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1 L 9 5 L 1 9 z" fill="#64748b"/>
+        </marker>
+        <marker id="fcArrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1 L 9 5 L 1 9 z" fill="#4f46e5"/>
+        </marker>
+        <marker id="fcArrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1 L 9 5 L 1 9 z" fill="#b45309"/>
+        </marker>
+      </defs>
+
+      <!-- FASE 0: AVVIO (NAVY #1e3a5f) -->
+      <rect x="120" y="10" width="440" height="64" rx="12" fill="#eef2f7" stroke="#1e3a5f" stroke-width="2.2"/>
+      <rect x="120" y="10" width="10" height="64" rx="4" fill="#1e3a5f"/>
+      <circle cx="152" cy="30" r="11" fill="#1e3a5f"/>
+      <text x="152" y="34" text-anchor="middle" font-size="11" font-weight="700" font-family="Consolas, monospace" fill="#fff">0</text>
+      <text x="172" y="34" font-size="13.5" font-weight="700" fill="#0f172a">AVVIO — Barra Superiore (Blu Notte)</text>
+      <text x="142" y="57" font-size="11.5" fill="#334155">Scegli Nuova prova, Modello salvato o Apri .json · Imposta Intestazione/Logo PDF</text>
+      <line x1="340" y1="74" x2="340" y2="96" stroke="#64748b" stroke-width="2" marker-end="url(#fcArrow)"/>
+
+      <!-- FASE 1: MODELLO & IMPOSTAZIONI (COBALT #026aa2) -->
+      <rect x="120" y="98" width="440" height="74" rx="12" fill="#eff8ff" stroke="#026aa2" stroke-width="2.2"/>
+      <rect x="120" y="98" width="10" height="74" rx="4" fill="#026aa2"/>
+      <circle cx="152" cy="120" r="11" fill="#026aa2"/>
+      <text x="152" y="124" text-anchor="middle" font-size="11" font-weight="700" font-family="Consolas, monospace" fill="#fff">1</text>
+      <text x="172" y="124" font-size="13.5" font-weight="700" fill="#0c4a6e">DATI PROVA, FORMULA &amp; IMPOSTAZIONI (Sezione 1)</text>
+      <text x="142" y="144" font-size="11.5" fill="#334155">• Inserisci Titolo, Norma, Operatore e la formula y = f(x1, x2, ...) con unità</text>
+      <text x="142" y="161" font-size="11.5" fill="#334155">• Seleziona Kragten Simmetrico (±u), fattore k (fisso o Welch-Satterthwaite)</text>
+      <line x1="340" y1="172" x2="340" y2="194" stroke="#64748b" stroke-width="2" marker-end="url(#fcArrow)"/>
+
+      <!-- FASE 2: GRANDEZZE D'INGRESSO (INDIGO #4f46e5) -->
+      <rect x="120" y="196" width="440" height="74" rx="12" fill="#f3f4ff" stroke="#4f46e5" stroke-width="2.2"/>
+      <rect x="120" y="196" width="10" height="74" rx="4" fill="#4f46e5"/>
+      <circle cx="152" cy="218" r="11" fill="#4f46e5"/>
+      <text x="152" y="222" text-anchor="middle" font-size="11" font-weight="700" font-family="Consolas, monospace" fill="#fff">2</text>
+      <text x="172" y="222" font-size="13.5" font-weight="700" fill="#312e81">GRANDEZZE D'INGRESSO xᵢ &amp; u(xᵢ) (Sezione 2)</text>
+      <text x="142" y="242" font-size="11.5" fill="#334155">• Compila valore xᵢ, distribuzione (Normale, Rettangolare, Triangolare, Risol., A U)</text>
+      <text x="142" y="259" font-size="11.5" fill="#334155">• Per Tipo A incolla la serie di misure (media, s/√n, ν e Test Outlier Grubbs)</text>
+      <line x1="340" y1="270" x2="340" y2="290" stroke="#64748b" stroke-width="2" marker-end="url(#fcArrow)"/>
+
+      <!-- DECISIONE 1: CORRELAZIONI? -->
+      <polygon points="340,292 470,322 340,352 210,322" fill="#ffffff" stroke="#4f46e5" stroke-width="2"/>
+      <text x="340" y="319" text-anchor="middle" font-size="11.5" font-weight="700" fill="#312e81">Grandezze correlate</text>
+      <text x="340" y="334" text-anchor="middle" font-size="11" fill="#475569">(rᵢⱼ ≠ 0)?</text>
+
+      <!-- RAMO SI -> SEZIONE 2B -->
+      <line x1="470" y1="322" x2="578" y2="322" stroke="#4f46e5" stroke-width="2" marker-end="url(#fcArrowIndigo)"/>
+      <text x="518" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="#4f46e5">SÌ</text>
+      <rect x="580" y="290" width="224" height="64" rx="10" fill="#f3f4ff" stroke="#4f46e5" stroke-width="2"/>
+      <rect x="580" y="290" width="8" height="64" rx="3" fill="#4f46e5"/>
+      <text x="598" y="313" font-size="12" font-weight="700" fill="#312e81">2b · Matrice Correlazioni rᵢⱼ</text>
+      <text x="598" y="330" font-size="10.8" fill="#334155">Attiva la spunta in Sez. 1 e</text>
+      <text x="598" y="344" font-size="10.8" fill="#334155">inserisci rᵢⱼ ∈ [−1 ; +1]</text>
+      <path d="M 692 354 L 692 366 L 340 366" fill="none" stroke="#4f46e5" stroke-width="1.8"/>
+
+      <!-- RAMO NO -> FASE 3 -->
+      <line x1="340" y1="352" x2="340" y2="378" stroke="#64748b" stroke-width="2" marker-end="url(#fcArrow)"/>
+      <text x="324" y="368" text-anchor="end" font-size="11" font-weight="700" fill="#64748b">NO</text>
+
+      <!-- FASE 3: BILANCIO & MATRICE KRAGTEN (EMERALD #047857) -->
+      <rect x="120" y="380" width="440" height="80" rx="12" fill="#ecfdf5" stroke="#047857" stroke-width="2.2"/>
+      <rect x="120" y="380" width="10" height="80" rx="4" fill="#047857"/>
+      <circle cx="152" cy="402" r="11" fill="#047857"/>
+      <text x="152" y="406" text-anchor="middle" font-size="11" font-weight="700" font-family="Consolas, monospace" fill="#fff">3</text>
+      <text x="172" y="406" font-size="13.5" font-weight="700" fill="#065f46">BILANCIO KRAGTEN, MATRICE &amp; WHAT-IF (Schede 3)</text>
+      <text x="142" y="426" font-size="11.5" fill="#334155">• Analizza u_c, U, contributi %, Diagramma Pareto e la Matrice di Kragten (±u)</text>
+      <text x="142" y="443" font-size="11.5" fill="#334155">• Controlla l'avviso di linearità e simula riduzioni con i cursori What-If</text>
+      <line x1="340" y1="460" x2="340" y2="482" stroke="#64748b" stroke-width="2" marker-end="url(#fcArrow)"/>
+
+      <!-- FASE 4: MONTE CARLO & CONFRONTO (TEAL #0f766e) -->
+      <rect x="120" y="484" width="440" height="80" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.2"/>
+      <rect x="120" y="484" width="10" height="80" rx="4" fill="#0f766e"/>
+      <circle cx="152" cy="506" r="11" fill="#0f766e"/>
+      <text x="152" y="510" text-anchor="middle" font-size="11" font-weight="700" font-family="Consolas, monospace" fill="#fff">4</text>
+      <text x="172" y="510" font-size="13.5" font-weight="700" fill="#115e59">MONTE CARLO &amp; CONFRONTO JCGM 101 (Scheda 4)</text>
+      <text x="142" y="530" font-size="11.5" fill="#334155">• Esegui M = 100.000–500.000 prove (con seed opzionale per riproducibilità)</text>
+      <text x="142" y="547" font-size="11.5" fill="#334155">• Confronta l'istogramma MC con la curva Gaussiana Kragten e il test §8.1</text>
+
+      <!-- Nota esito validazione -->
+      <line x1="560" y1="524" x2="580" y2="524" stroke="#0f766e" stroke-width="1.8" stroke-dasharray="4,3"/>
+      <rect x="580" y="488" width="224" height="72" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="5,3"/>
+      <text x="592" y="508" font-size="11.5" font-weight="700" fill="#115e59">Regola Decisionale §8.1:</text>
+      <text x="592" y="525" font-size="10.8" fill="#047857">✓ Validato → Usa Kragten</text>
+      <text x="592" y="541" font-size="10.8" fill="#b45309">! Discrepanza → Riporta intervallo</text>
+      <text x="592" y="554" font-size="10.8" fill="#b45309">  Monte Carlo (o Shortest)</text>
+      <line x1="340" y1="564" x2="340" y2="584" stroke="#64748b" stroke-width="2" marker-end="url(#fcArrow)"/>
+
+      <!-- DECISIONE 2: LIMITI DI SPECIFICA? -->
+      <polygon points="340,586 470,616 340,646 210,616" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+      <text x="340" y="613" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Limiti di specifica</text>
+      <text x="340" y="628" text-anchor="middle" font-size="11" fill="#475569">(LSL / USL)?</text>
+
+      <!-- RAMO SI -> FASE 5 CONFORMITA (AMBER #b45309) -->
+      <line x1="470" y1="616" x2="578" y2="616" stroke="#b45309" stroke-width="2" marker-end="url(#fcArrowAmber)"/>
+      <text x="518" y="609" text-anchor="middle" font-size="11" font-weight="700" fill="#b45309">SÌ</text>
+      <rect x="580" y="580" width="224" height="74" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="2.2"/>
+      <rect x="580" y="580" width="8" height="74" rx="3" fill="#b45309"/>
+      <circle cx="606" cy="600" r="10" fill="#b45309"/>
+      <text x="606" y="604" text-anchor="middle" font-size="10.5" font-weight="700" font-family="Consolas, monospace" fill="#fff">5</text>
+      <text x="622" y="604" font-size="12" font-weight="700" fill="#92400e">Conformità ILAC-G8</text>
+      <text x="596" y="623" font-size="10.8" fill="#334155">Inserisci LSL/USL e banda w</text>
+      <text x="596" y="638" font-size="10.8" fill="#334155">→ Verdetto, P_c (Kr/MC) e grafico</text>
+      <path d="M 692 654 L 692 669 L 340 669" fill="none" stroke="#b45309" stroke-width="1.8"/>
+
+      <!-- RAMO NO -> FASE 6 -->
+      <line x1="340" y1="646" x2="340" y2="684" stroke="#64748b" stroke-width="2" marker-end="url(#fcArrow)"/>
+      <text x="324" y="668" text-anchor="end" font-size="11" font-weight="700" fill="#64748b">NO</text>
+
+      <!-- FASE 6: RISULTATO FINALE & EXPORT (SLATE #334155) -->
+      <rect x="120" y="686" width="440" height="86" rx="12" fill="#f1f5f9" stroke="#334155" stroke-width="2.4"/>
+      <rect x="120" y="686" width="10" height="86" rx="4" fill="#334155"/>
+      <circle cx="152" cy="708" r="11" fill="#334155"/>
+      <text x="152" y="712" text-anchor="middle" font-size="11" font-weight="700" font-family="Consolas, monospace" fill="#fff">6</text>
+      <text x="172" y="712" font-size="13.5" font-weight="700" fill="#0f172a">RISULTATO FINALE, COPIA &amp; ARCHIVIAZIONE (KPI / Barra)</text>
+      <text x="142" y="732" font-size="11.5" fill="#334155">• Clicca "Copia" sul riquadro KPI per incollare y ± U (k, p) nel certificato</text>
+      <text x="142" y="749" font-size="11.5" fill="#334155">• Esporta Report PDF ufficiale, CSV Excel e Salva il modello (.json / Modelli)</text>
+    </svg>
+
+    <table class="legend-table">
+      <thead>
+        <tr>
+          <th style="width:165px;">Colore &amp; Fase</th>
+          <th style="width:240px;">Area corrispondente in KragtenCalc</th>
+          <th>Cosa inserire / verificare</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#1e3a5f;"></span>0 · Blu Notte</span></td>
+          <td>Barra superiore di navigazione</td>
+          <td>Caricamento esempi/modelli personali, apertura file <code>.json</code>, impostazione Logo/Intestazione PDF.</td>
+        </tr>
+        <tr>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#026aa2;"></span>1 · Blu Cobalto</span></td>
+          <td>Sezione 1 — Modello &amp; Impostazioni</td>
+          <td>Metadati prova, formula matematica <code>y = f(...)</code>, unità, variante Kragten (±u) e fattore <code>k</code>.</td>
+        </tr>
+        <tr>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#4f46e5;"></span>2 · Indaco</span></td>
+          <td>Sezione 2 &amp; 2b — Variabili &amp; Correlazioni</td>
+          <td>Grandezze d'ingresso <code>xᵢ</code>, distribuzioni / Tipo A (con Test Outlier di Grubbs), eventuale matrice <code>rᵢⱼ</code>.</td>
+        </tr>
+        <tr>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#047857;"></span>3 · Verde Smeraldo</span></td>
+          <td>Schede 3 — Bilancio &amp; Matrice Kragten</td>
+          <td>Verifica contributi <code>%</code>, Diagramma Pareto, Matrice diagonale di Kragten e simulatore What-If.</td>
+        </tr>
+        <tr>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#0f766e;"></span>4 · Teal / Petrolio</span></td>
+          <td>Scheda 4 — Monte Carlo &amp; Confronto</td>
+          <td>Istogramma distribuzione vs Gaussiana Kragten, validazione JCGM 101 §8.1 e intervallo Shortest.</td>
+        </tr>
+        <tr>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#b45309;"></span>5 · Ambra</span></td>
+          <td>Scheda 5 — Conformità (ILAC-G8)</td>
+          <td>Limiti LSL/USL, regola decisionale con banda di guardia <code>w</code>, verdetto e probabilità <code>P_c</code>.</td>
+        </tr>
+        <tr>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#334155;"></span>6 · Ardesia</span></td>
+          <td>Banner KPI (Riquadro 6) &amp; Export</td>
+          <td>Copia rapida risultato GUM, stampa Report PDF ufficiale, esportazione CSV Excel e salvataggio <code>.json</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="margin-top:12px; padding-top:8px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:11px; color:#64748b;">
+      <div><strong>KragtenCalc v1.0</strong> · Rilascio: Dicembre 2026 · Autore: <strong>E. Marroccella C.</strong></div>
+      <div>Licenza MIT (Uso, copia e modifica liberi — © 2026 E. Marroccella C.) · 100% Offline</div>
+    </div>
+  </div>
+</body>
+</html>
