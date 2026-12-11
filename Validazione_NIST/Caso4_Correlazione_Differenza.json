@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "title": "Validazione NIST Caso 4 — Variabili Correlate (r = +0.80)",
+    "code": "ISO/IEC 17025 - Val. Caso 4",
+    "operator": "Validazione Software",
+    "date": "2026-12-11",
+    "notes": "Differenza di due grandezze Gaussiane correlate con r12 = +0.80 (p = 95%)"
+  },
+  "ySymbol": "dy",
+  "yUnit": "mm",
+  "formula": "x1 - x2",
+  "kragtenMode": "symmetric",
+  "kMode": "ws",
+  "kValue": 1.96,
+  "confLevel": "0.95",
+  "sigFigs": "2",
+  "enableCorr": true,
+  "correlations": {
+    "x1__x2": 0.8
+  },
+  "mc": {
+    "trials": "adaptive",
+    "confMode": "0.95",
+    "intervalType": "symmetric",
+    "seed": "202612"
+  },
+  "specs": {
+    "lsl": "",
+    "usl": "",
+    "rule": "guard_U",
+    "guardFactor": "0.5"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "symbol": "x1",
+      "desc": "Quota finale (strumento comune)",
+      "value": "50.00",
+      "unit": "mm",
+      "dist": "direct",
+      "uncInput": "0.10",
+      "divisor": "1",
+      "df": "",
+      "series": ""
+    },
+    {
+      "id": "v2",
+      "symbol": "x2",
+      "desc": "Quota iniziale (strumento comune)",
+      "value": "30.00",
+      "unit": "mm",
+      "dist": "direct",
+      "uncInput": "0.10",
+      "divisor": "1",
+      "df": "",
+      "series": ""
+    }
+  ]
+}

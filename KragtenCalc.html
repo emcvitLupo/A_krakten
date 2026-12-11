@@ -927,6 +927,12 @@
     border-left: 4px solid var(--warn);
     color: #92400e;
   }
+  .mc-valid-inc {
+    background: #eff8ff;
+    border: 1px solid #93c5fd;
+    border-left: 4px solid var(--primary);
+    color: #0c4a6e;
+  }
   .mc-stat-strip {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -1437,8 +1443,10 @@
             <div class="field">
               <label for="sigFigs">Arrotondamento U (GUM)</label>
               <select id="sigFigs">
-                <option value="2" selected>2 cifre significative</option>
-                <option value="1">1 cifra significativa</option>
+                <option value="2" selected>2 cifre sig. (standard)</option>
+                <option value="2_ceil">2 cifre sig. (U per eccesso)</option>
+                <option value="1">1 cifra sig. (standard)</option>
+                <option value="1_ceil">1 cifra sig. (U per eccesso)</option>
               </select>
             </div>
             <div class="field">
@@ -1599,9 +1607,10 @@
         <div class="field">
           <label for="mcTrials">Numero simulazioni (M)</label>
           <select id="mcTrials">
+            <option value="adaptive" selected>Adattivo JCGM 101 §7.9 (auto)</option>
             <option value="20000">20.000 (veloce)</option>
             <option value="50000">50.000</option>
-            <option value="100000" selected>100.000 (consigliato)</option>
+            <option value="100000">100.000</option>
             <option value="200000">200.000 (alta precisione)</option>
             <option value="500000">500.000 (JCGM esteso)</option>
           </select>
@@ -2470,9 +2479,40 @@ SOFTWARE.</div>
   function parseLocaleNumber(str) {
     if (typeof str === 'number') return str;
     if (str === null || str === undefined) return NaN;
-    const cleaned = String(str).trim().replace(/\s+/g, '').replace(',', '.');
-    if (cleaned === '') return NaN;
-    return Number(cleaned);
+    let s = String(str).trim().replace(/\s+/g, '');
+    if (s === '') return NaN;
+    const hasComma = s.includes(',');
+    const hasDot = s.includes('.');
+    if (hasComma && hasDot) {
+      if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+        // Formato italiano con punti migliaia e virgola decimale: es. 1.234,56
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else {
+        // Formato anglosassone con virgole migliaia e punto decimale: es. 1,234.56
+        s = s.replace(/,/g, '');
+      }
+    } else if (hasComma) {
+      const parts = s.split(',');
+      s = parts.length > 2 ? parts.join('') : s.replace(',', '.');
+    } else if (hasDot) {
+      const parts = s.split('.');
+      // Più punti = separatori migliaia italiani (es. 1.000.000)
+      if (parts.length > 2) s = parts.join('');
+    }
+    return Number(s);
+  }
+
+  function roundSym(x) {
+    if (!Number.isFinite(x) || x === 0) return 0;
+    const r = (x < 0 ? -1 : 1) * Math.round(Math.abs(x) + 1e-12);
+    return Object.is(r, -0) ? 0 : r;
+  }
+
+  function parseSigFigsConfig(cfg) {
+    const s = String(cfg ?? '2');
+    const digits = s.startsWith('1') ? 1 : 2;
+    const ceil = s.endsWith('_ceil');
+    return { digits, ceil };
   }
 
   function fmtNum(val, sig = 5) {
@@ -2492,10 +2532,12 @@ SOFTWARE.</div>
     return val.toFixed(Math.max(0, Math.min(12, decimals)));
   }
 
-  function formatGumResult(y, U, unit, sigFigs = 2) {
+  function formatGumResult(y, U, unit, sigFigsCfg = 2) {
     if (!Number.isFinite(y) || !Number.isFinite(U)) {
       return { text: '—', yStr: '—', uStr: '—', lowStr: '—', highStr: '—' };
     }
+    const { digits: sigFigs, ceil } = parseSigFigsConfig(sigFigsCfg);
+    const roundU = v => ceil ? Math.ceil(v - 1e-12) : roundSym(v);
     const uSuffix = unit ? ' ' + unit : '';
     if (U <= 0) {
       const yStr = fmtNum(y, 6);
@@ -2504,13 +2546,14 @@ SOFTWARE.</div>
     const expU = Math.floor(Math.log10(Math.abs(U)));
     const place = expU - (sigFigs - 1); // power of 10 of last significant digit of U
     const factor = Math.pow(10, -place);
-    const uRounded = Math.round(U * factor) / factor;
+    const uRounded = roundU(U * factor) / factor;
     // Re-check if rounding bumped order of magnitude (e.g. 0.0996 -> 0.10)
     const expU2 = Math.floor(Math.log10(Math.abs(uRounded)));
     const place2 = expU2 - (sigFigs - 1);
     const factor2 = Math.pow(10, -place2);
-    const uFinal = Math.round(U * factor2) / factor2;
-    const yFinal = Math.round(y * factor2) / factor2;
+    const uFinal = roundU(U * factor2) / factor2;
+    let yFinal = roundSym(y * factor2) / factor2;
+    if (Object.is(yFinal, -0) || yFinal === 0) yFinal = 0;
 
     const maxAbs = Math.max(Math.abs(yFinal), Math.abs(uFinal));
     const useSci = (maxAbs >= 1e6 || (maxAbs > 0 && maxAbs < 1e-3));
@@ -2519,7 +2562,8 @@ SOFTWARE.</div>
       const commonExp = Math.floor(Math.log10(Math.abs(yFinal) > 0 ? Math.abs(yFinal) : Math.abs(uFinal)));
       const scale = Math.pow(10, commonExp);
       const decs = Math.max(0, commonExp - place2);
-      const yMant = (yFinal / scale).toFixed(decs);
+      const yMantNum = yFinal / scale;
+      const yMant = (Math.abs(yMantNum) === 0 ? 0 : yMantNum).toFixed(decs);
       const uMant = (uFinal / scale).toFixed(decs);
       const text = `(${yMant} ± ${uMant}) × 10^${commonExp}${uSuffix}`;
       return {
@@ -2532,10 +2576,11 @@ SOFTWARE.</div>
     }
 
     const decs = Math.max(0, -place2);
-    const yStr = yFinal.toFixed(decs);
+    const normZero = s => (/^-0(\.0+)?$/.test(s) ? s.slice(1) : s);
+    const yStr = normZero(yFinal.toFixed(decs));
     const uStr = uFinal.toFixed(decs);
-    const lowStr = (yFinal - uFinal).toFixed(decs);
-    const highStr = (yFinal + uFinal).toFixed(decs);
+    const lowStr = normZero((yFinal - uFinal).toFixed(decs));
+    const highStr = normZero((yFinal + uFinal).toFixed(decs));
     return {
       text: `${yStr} ± ${uStr}${uSuffix}`,
       yStr, uStr, lowStr, highStr
@@ -2756,7 +2801,7 @@ SOFTWARE.</div>
 
   function ensureMcDefaults(st) {
     if (!st.mc) {
-      st.mc = { trials: 100000, confMode: 'match', intervalType: 'symmetric', seed: '' };
+      st.mc = { trials: 'adaptive', confMode: 'match', intervalType: 'symmetric', seed: '' };
     }
     if (!st.specs) {
       st.specs = { lsl: '', usl: '', rule: 'guard_U', guardFactor: '0.5' };
@@ -2965,11 +3010,12 @@ SOFTWARE.</div>
     const uc = Math.sqrt(Math.max(0, uc2));
     const ucRel = (y0 !== 0) ? (uc / Math.abs(y0)) * 100 : NaN;
 
-    // Contribution % (based on sumUi2 when uncorrelated, or |ui^2| share when correlated)
-    const denomPct = sumUi2 > 0 ? sumUi2 : 1;
+    // Contribution %: relative to total variance uc² when correlated (so Σ pct + covPct = 100%), else Σ ui²
+    const baseVar = (hasCorrelations && uc2 > 0) ? uc2 : (sumUi2 > 0 ? sumUi2 : 1);
     for (const it of items) {
-      it.pct = sumUi2 > 0 ? (it.ui2 / denomPct) * 100 : 0;
+      it.pct = (uc2 > 0 || sumUi2 > 0) ? (it.ui2 / baseVar) * 100 : 0;
     }
+    const covPct = (hasCorrelations && uc2 > 0) ? (covTerm / uc2) * 100 : 0;
 
     // Welch-Satterthwaite effective degrees of freedom
     let wsDenom = 0;
@@ -2995,6 +3041,7 @@ SOFTWARE.</div>
     res.items = items;
     res.sumUi2 = sumUi2;
     res.covTerm = covTerm;
+    res.covPct = covPct;
     res.uc2 = uc2;
     res.uc = uc;
     res.ucRel = ucRel;
@@ -3100,14 +3147,16 @@ SOFTWARE.</div>
         const a = uStd * Math.sqrt(2);
         return mean + a * Math.sin(Math.PI * (u - 0.5));
       }
-      case 'typeA':
-      default: {
+      case 'typeA': {
         const z = normInv(u);
         if (Number.isFinite(df) && df >= 1 && df <= 1000) {
           const chi2 = 2 * rng.gamma(df / 2);
           return mean + uStd * (z / Math.sqrt(chi2 / df));
         }
         return mean + uStd * z;
+      }
+      default: {
+        return mean + uStd * normInv(u);
       }
     }
   }
@@ -3126,13 +3175,56 @@ SOFTWARE.</div>
     return (Number.isFinite(p) && p > 0.5 && p < 1) ? p : 0.95;
   }
 
+  function computeOrderIntervals(sortedArr, pConf) {
+    const n = sortedArr.length;
+    const median = n % 2 === 1
+      ? sortedArr[(n - 1) >> 1]
+      : 0.5 * (sortedArr[(n >> 1) - 1] + sortedArr[n >> 1]);
+    const q = Math.max(1, Math.min(n - 1, Math.round(pConf * n)));
+    const rSym = Math.max(0, Math.min(n - q - 1, Math.round((n - q) / 2)));
+    const symLow = sortedArr[rSym];
+    const symHigh = sortedArr[rSym + q];
+    let bestIdx = 0;
+    let bestWidth = Infinity;
+    const maxStart = n - q;
+    for (let i = 0; i < maxStart; i++) {
+      const w = sortedArr[i + q] - sortedArr[i];
+      if (w < bestWidth) {
+        bestWidth = w;
+        bestIdx = i;
+      }
+    }
+    return {
+      median,
+      symLow,
+      symHigh,
+      shortLow: sortedArr[bestIdx],
+      shortHigh: sortedArr[bestIdx + q]
+    };
+  }
+
+  function stdErrorOfArray(vals) {
+    const h = vals.length;
+    if (h < 2) return Infinity;
+    let mean = 0;
+    for (let i = 0; i < h; i++) mean += vals[i];
+    mean /= h;
+    let s2 = 0;
+    for (let i = 0; i < h; i++) {
+      const d = vals[i] - mean;
+      s2 += d * d;
+    }
+    return Math.sqrt(s2 / (h * (h - 1)));
+  }
+
   function runMonteCarloSimulation(kragtenRes) {
     if (!kragtenRes || !kragtenRes.ok) {
       return { ok: false, error: 'Correggi prima il modello matematico o le variabili.' };
     }
     const t0 = performance.now();
-    const mcCfg = state.mc || { trials: 100000, confMode: 'match', intervalType: 'symmetric', seed: '' };
-    const M = Math.max(1000, Math.min(1000000, parseInt(mcCfg.trials, 10) || 100000));
+    const mcCfg = state.mc || { trials: 'adaptive', confMode: 'match', intervalType: 'symmetric', seed: '' };
+    const isAdaptive = String(mcCfg.trials) === 'adaptive';
+    const fixedM = isAdaptive ? 100000 : Math.max(1000, Math.min(1000000, parseInt(mcCfg.trials, 10) || 100000));
     const pConf = getEffectiveMcConfidence(kragtenRes);
     const intervalType = mcCfg.intervalType || 'symmetric';
 
@@ -3172,12 +3264,13 @@ SOFTWARE.</div>
       : ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
     const rng = createRng(usedSeed);
 
-    // Precompute per-variable sampling metadata
+    // Precompute per-variable sampling metadata (JCGM 101 §6.4.9: Student-t ONLY for Type A!)
     const means = new Float64Array(n);
     const uStds = new Float64Array(n);
     const halfWidths = new Float64Array(n);
-    const distCodes = new Int32Array(n); // 0=normal, 1=rect, 2=tri, 3=ushaped, 4=studentT
+    const distCodes = new Int32Array(n); // 0=normal, 1=rect, 2=tri, 3=ushaped, 4=studentT (Type A only)
     const dfs = new Float64Array(n);
+    const lowDfVars = [];
     for (let i = 0; i < n; i++) {
       const v = vars[i];
       means[i] = v.numVal;
@@ -3192,123 +3285,238 @@ SOFTWARE.</div>
       } else if (v.dist === 'ushaped') {
         distCodes[i] = 3;
         halfWidths[i] = v.u * Math.sqrt(2);
-      } else if (v.dist === 'typeA' || (Number.isFinite(v.dfNum) && v.dfNum >= 1 && v.dfNum <= 1000)) {
+      } else if (v.dist === 'typeA' && Number.isFinite(v.dfNum) && v.dfNum >= 1 && v.dfNum <= 1000) {
         distCodes[i] = 4;
+        if (v.dfNum <= 3 && kragtenRes.items[i].usedInFormula && v.u > 0) {
+          lowDfVars.push({ symbol: v.symbol, df: v.dfNum });
+        }
       } else {
         distCodes[i] = 0;
       }
     }
 
-    const samples = new Float64Array(M);
+    // Numerical tolerance delta (JCGM 101 §7.9.2 & §8.1.3)
+    const { digits: nDig } = parseSigFigsConfig(state.sigFigs);
+    let deltaTol = 0;
+    if (kragtenRes.uc > 0) {
+      const expUc = Math.floor(Math.log10(Math.abs(kragtenRes.uc)));
+      const l = expUc - (nDig - 1);
+      deltaTol = 0.5 * Math.pow(10, l);
+    }
+
     const xVec = new Float64Array(n);
     const zVec = L ? new Float64Array(n) : null;
-    let validCount = 0;
 
-    if (!L) {
-      // Uncorrelated fast path
-      for (let m = 0; m < M; m++) {
-        for (let i = 0; i < n; i++) {
-          const u = uStds[i];
-          if (u <= 0) { xVec[i] = means[i]; continue; }
-          const code = distCodes[i];
-          if (code === 0) {
-            xVec[i] = means[i] + u * rng.normal();
-          } else if (code === 1) {
-            xVec[i] = means[i] + halfWidths[i] * (2 * rng.uniform() - 1);
-          } else if (code === 2) {
-            xVec[i] = means[i] + halfWidths[i] * (rng.uniform() + rng.uniform() - 1);
-          } else if (code === 3) {
-            xVec[i] = means[i] + halfWidths[i] * Math.sin(Math.PI * (rng.uniform() - 0.5));
-          } else {
-            xVec[i] = means[i] + u * rng.studentT(dfs[i]);
+    function drawBatch(batchSize) {
+      const buf = new Float64Array(batchSize);
+      let vc = 0;
+      if (!L) {
+        for (let m = 0; m < batchSize; m++) {
+          for (let i = 0; i < n; i++) {
+            const u = uStds[i];
+            if (u <= 0) { xVec[i] = means[i]; continue; }
+            const code = distCodes[i];
+            if (code === 0) xVec[i] = means[i] + u * rng.normal();
+            else if (code === 1) xVec[i] = means[i] + halfWidths[i] * (2 * rng.uniform() - 1);
+            else if (code === 2) xVec[i] = means[i] + halfWidths[i] * (rng.uniform() + rng.uniform() - 1);
+            else if (code === 3) xVec[i] = means[i] + halfWidths[i] * Math.sin(Math.PI * (rng.uniform() - 0.5));
+            else xVec[i] = means[i] + u * rng.studentT(dfs[i]);
           }
+          const y = evalFast(xVec);
+          if (Number.isFinite(y)) buf[vc++] = y;
         }
-        const y = evalFast(xVec);
-        if (Number.isFinite(y)) {
-          samples[validCount++] = y;
+      } else {
+        for (let m = 0; m < batchSize; m++) {
+          for (let i = 0; i < n; i++) zVec[i] = rng.normal();
+          for (let i = 0; i < n; i++) {
+            let w = 0;
+            const Li = L[i];
+            for (let j = 0; j <= i; j++) w += Li[j] * zVec[j];
+            if (distCodes[i] === 0) {
+              xVec[i] = means[i] + uStds[i] * w;
+            } else {
+              xVec[i] = sampleFromUniformCopula(normCdf(w), vars[i].dist, means[i], uStds[i], dfs[i], rng);
+            }
+          }
+          const y = evalFast(xVec);
+          if (Number.isFinite(y)) buf[vc++] = y;
         }
       }
+      return vc === batchSize ? buf : buf.subarray(0, vc);
+    }
+
+    let totalRequested = 0;
+    let totalValid = 0;
+    const sortedBlocks = [];
+    const blkMeans = [], blkStds = [], blkMedians = [];
+    const blkSymLows = [], blkSymHighs = [], blkShortLows = [], blkShortHighs = [];
+    let mean = 0, median = 0, uMc = 0, skewness = 0, excessKurtosis = 0;
+    let symLow = 0, symHigh = 0, shortLow = 0, shortHigh = 0;
+    let seMean = 0, seStd = 0, seLow = 0, seHigh = 0;
+    let stabilized = false;
+    let blocksRun = 1;
+
+    if (isAdaptive) {
+      // JCGM 101:2008 §7.9 Adaptive Monte Carlo procedure (M_b = 100,000 per block)
+      const BLOCK_M = 100000;
+      const MIN_BLOCKS = 5;
+      const MAX_BLOCKS = 16; // up to 1,600,000 trials
+      for (let h = 1; h <= MAX_BLOCKS; h++) {
+        const validArr = drawBatch(BLOCK_M);
+        totalRequested += BLOCK_M;
+        totalValid += validArr.length;
+        if (validArr.length < 100) {
+          return { ok: false, error: `Troppi campioni Monte Carlo non validi (${BLOCK_M - validArr.length} su ${BLOCK_M}). Verifica il dominio matematico della formula.` };
+        }
+        let bSum = 0;
+        for (let i = 0; i < validArr.length; i++) bSum += validArr[i];
+        const bMean = bSum / validArr.length;
+        let bm2 = 0;
+        for (let i = 0; i < validArr.length; i++) {
+          const d = validArr[i] - bMean;
+          bm2 += d * d;
+        }
+        const bStd = Math.sqrt(Math.max(0, bm2 / (validArr.length - 1)));
+        validArr.sort();
+        const iv = computeOrderIntervals(validArr, pConf);
+
+        sortedBlocks.push(validArr);
+        blkMeans.push(bMean);
+        blkStds.push(bStd);
+        blkMedians.push(iv.median);
+        blkSymLows.push(iv.symLow);
+        blkSymHighs.push(iv.symHigh);
+        blkShortLows.push(iv.shortLow);
+        blkShortHighs.push(iv.shortHigh);
+        blocksRun = h;
+
+        if (h >= MIN_BLOCKS) {
+          const t99 = studentTTwoTailedQuantile(0.99, h - 1);
+          seMean = stdErrorOfArray(blkMeans);
+          seStd = stdErrorOfArray(blkStds);
+          const lows = intervalType === 'shortest' ? blkShortLows : blkSymLows;
+          const highs = intervalType === 'shortest' ? blkShortHighs : blkSymHighs;
+          seLow = stdErrorOfArray(lows);
+          seHigh = stdErrorOfArray(highs);
+
+          const curUMc = blkStds.reduce((a, b) => a + b, 0) / h;
+          const tolCheck = deltaTol > 0 ? deltaTol : (curUMc > 0 ? 0.5 * Math.pow(10, Math.floor(Math.log10(curUMc)) - (nDig - 1)) : 0);
+          const curLow = lows.reduce((a, b) => a + b, 0) / h;
+          const curHigh = highs.reduce((a, b) => a + b, 0) / h;
+          const curDLow = Math.abs((kragtenRes.y0 - kragtenRes.U) - curLow);
+          const curDHigh = Math.abs((kragtenRes.y0 + kragtenRes.U) - curHigh);
+          const uL = t99 * seLow;
+          const uH = t99 * seHigh;
+
+          // JCGM 101 §7.9.4 eq. (19): 2 * s < delta, plus unambiguous §8.1 boundary separation
+          const precisionMet = tolCheck > 0 && (2 * seMean <= tolCheck) && (2 * seStd <= tolCheck) && (2 * seLow <= tolCheck) && (2 * seHigh <= tolCheck);
+          const clearlyValid = (curDLow + uL <= tolCheck) && (curDHigh + uH <= tolCheck);
+          const clearlyDisc = (curDLow - uL > tolCheck) || (curDHigh - uH > tolCheck);
+
+          if (precisionMet && (clearlyValid || clearlyDisc)) {
+            stabilized = true;
+            break;
+          }
+          if (h === MAX_BLOCKS && precisionMet) {
+            stabilized = true;
+          }
+        }
+      }
+
+      const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+      mean = avg(blkMeans);
+      uMc = avg(blkStds);
+      median = avg(blkMedians);
+      symLow = avg(blkSymLows);
+      symHigh = avg(blkSymHighs);
+      shortLow = avg(blkShortLows);
+      shortHigh = avg(blkShortHighs);
+
+      // Pooled skewness & kurtosis across all blocks relative to pooled mean
+      let pm2 = 0, pm3 = 0, pm4 = 0;
+      for (const blk of sortedBlocks) {
+        for (let i = 0; i < blk.length; i++) {
+          const d = blk[i] - mean;
+          const d2 = d * d;
+          pm2 += d2;
+          pm3 += d2 * d;
+          pm4 += d2 * d2;
+        }
+      }
+      const mu2 = pm2 / totalValid;
+      skewness = mu2 > 0 ? (pm3 / totalValid) / Math.pow(mu2, 1.5) : 0;
+      excessKurtosis = mu2 > 0 ? (pm4 / totalValid) / (mu2 * mu2) - 3 : 0;
     } else {
-      // Correlated path via Cholesky + Gaussian copula
-      for (let m = 0; m < M; m++) {
-        for (let i = 0; i < n; i++) zVec[i] = rng.normal();
-        for (let i = 0; i < n; i++) {
-          let w = 0;
-          const Li = L[i];
-          for (let j = 0; j <= i; j++) w += Li[j] * zVec[j];
-          const code = distCodes[i];
-          if (code === 0) {
-            xVec[i] = means[i] + uStds[i] * w;
-          } else {
-            xVec[i] = sampleFromUniformCopula(normCdf(w), vars[i].dist, means[i], uStds[i], dfs[i], rng);
-          }
+      // Fixed-M run + 10 sub-blocks to quantify Monte Carlo endpoint numerical uncertainty
+      totalRequested = fixedM;
+      const validSamples = drawBatch(fixedM);
+      totalValid = validSamples.length;
+      if (totalValid < 100) {
+        return { ok: false, error: `Troppi campioni Monte Carlo non validi (${fixedM - totalValid} su ${fixedM}). Verifica il dominio matematico della formula.` };
+      }
+
+      // Estimate endpoint SE via 10 independent sub-batches BEFORE sorting the whole array
+      const SUB = 10;
+      const subSize = Math.floor(totalValid / SUB);
+      if (subSize >= 100) {
+        const sMeans = [], sStds = [], sLows = [], sHighs = [];
+        for (let b = 0; b < SUB; b++) {
+          const slice = new Float64Array(validSamples.subarray(b * subSize, (b + 1) * subSize));
+          let bs = 0;
+          for (let i = 0; i < slice.length; i++) bs += slice[i];
+          const bm = bs / slice.length;
+          let b2 = 0;
+          for (let i = 0; i < slice.length; i++) { const d = slice[i] - bm; b2 += d * d; }
+          slice.sort();
+          const siv = computeOrderIntervals(slice, pConf);
+          sMeans.push(bm);
+          sStds.push(Math.sqrt(Math.max(0, b2 / (slice.length - 1))));
+          sLows.push(intervalType === 'shortest' ? siv.shortLow : siv.symLow);
+          sHighs.push(intervalType === 'shortest' ? siv.shortHigh : siv.symHigh);
         }
-        const y = evalFast(xVec);
-        if (Number.isFinite(y)) {
-          samples[validCount++] = y;
-        }
+        seMean = stdErrorOfArray(sMeans);
+        seStd = stdErrorOfArray(sStds);
+        seLow = stdErrorOfArray(sLows);
+        seHigh = stdErrorOfArray(sHighs);
+      }
+
+      let sum = 0;
+      for (let i = 0; i < totalValid; i++) sum += validSamples[i];
+      mean = sum / totalValid;
+      let m2 = 0, m3 = 0, m4 = 0;
+      for (let i = 0; i < totalValid; i++) {
+        const d = validSamples[i] - mean;
+        const d2 = d * d;
+        m2 += d2; m3 += d2 * d; m4 += d2 * d2;
+      }
+      uMc = Math.sqrt(Math.max(0, m2 / (totalValid - 1)));
+      const mu2 = m2 / totalValid;
+      skewness = mu2 > 0 ? (m3 / totalValid) / Math.pow(mu2, 1.5) : 0;
+      excessKurtosis = mu2 > 0 ? (m4 / totalValid) / (mu2 * mu2) - 3 : 0;
+
+      validSamples.sort();
+      sortedBlocks.push(validSamples);
+      const iv = computeOrderIntervals(validSamples, pConf);
+      median = iv.median;
+      symLow = iv.symLow;
+      symHigh = iv.symHigh;
+      shortLow = iv.shortLow;
+      shortHigh = iv.shortHigh;
+
+      if (deltaTol > 0 && 2 * seMean <= deltaTol && 2 * seStd <= deltaTol && 2 * seLow <= deltaTol && 2 * seHigh <= deltaTol) {
+        stabilized = true;
       }
     }
-
-    if (validCount < 100) {
-      return { ok: false, error: `Troppi campioni Monte Carlo non validi (${M - validCount} su ${M}). Verifica il dominio matematico della formula.` };
-    }
-
-    const validSamples = validCount === M ? samples : samples.subarray(0, validCount);
-
-    // Moments: mean, std, skewness, excess kurtosis
-    let sum = 0;
-    for (let i = 0; i < validCount; i++) sum += validSamples[i];
-    const mean = sum / validCount;
-
-    let m2 = 0, m3 = 0, m4 = 0;
-    for (let i = 0; i < validCount; i++) {
-      const d = validSamples[i] - mean;
-      const d2 = d * d;
-      m2 += d2;
-      m3 += d2 * d;
-      m4 += d2 * d2;
-    }
-    const variance = m2 / (validCount - 1);
-    const uMc = Math.sqrt(Math.max(0, variance));
-    const mu2 = m2 / validCount;
-    const skewness = mu2 > 0 ? (m3 / validCount) / Math.pow(mu2, 1.5) : 0;
-    const excessKurtosis = mu2 > 0 ? (m4 / validCount) / (mu2 * mu2) - 3 : 0;
-
-    // Sort in-place for exact order-statistic coverage intervals (JCGM 101 §7.7)
-    validSamples.sort();
-    const median = validCount % 2 === 1
-      ? validSamples[(validCount - 1) >> 1]
-      : 0.5 * (validSamples[(validCount >> 1) - 1] + validSamples[validCount >> 1]);
-
-    const q = Math.max(1, Math.min(validCount - 1, Math.round(pConf * validCount)));
-    // Probabilistically symmetric coverage interval (JCGM 101 §7.7.1)
-    const rSym = Math.max(0, Math.min(validCount - q - 1, Math.round((validCount - q) / 2)));
-    const symLow = validSamples[rSym];
-    const symHigh = validSamples[rSym + q];
-
-    // Shortest coverage interval (JCGM 101 §7.7.2)
-    let bestIdx = 0;
-    let bestWidth = Infinity;
-    const maxStart = validCount - q;
-    for (let i = 0; i < maxStart; i++) {
-      const w = validSamples[i + q] - validSamples[i];
-      if (w < bestWidth) {
-        bestWidth = w;
-        bestIdx = i;
-      }
-    }
-    const shortLow = validSamples[bestIdx];
-    const shortHigh = validSamples[bestIdx + q];
 
     const yLow = intervalType === 'shortest' ? shortLow : symLow;
     const yHigh = intervalType === 'shortest' ? shortHigh : symHigh;
     const UMc = 0.5 * (yHigh - yLow);
     const kMc = uMc > 0 ? UMc / uMc : 0;
 
-    // Histogram (robust range trimmed to 0.1% - 99.9% plus Kragten +/- 3.5*uc so heavy tails don't crush plot)
-    const p001 = validSamples[Math.floor(0.001 * (validCount - 1))];
-    const p999 = validSamples[Math.ceil(0.999 * (validCount - 1))];
+    // Histogram across all sortedBlocks (robust range trimmed to 0.1% - 99.9% of block 0)
+    const refBlk = sortedBlocks[0];
+    const p001 = refBlk[Math.floor(0.001 * (refBlk.length - 1))];
+    const p999 = refBlk[Math.ceil(0.999 * (refBlk.length - 1))];
     let hMin = Math.min(p001, yLow, kragtenRes.y0 - kragtenRes.U, kragtenRes.y0 - 3 * kragtenRes.uc);
     let hMax = Math.max(p999, yHigh, kragtenRes.y0 + kragtenRes.U, kragtenRes.y0 + 3 * kragtenRes.uc);
     if (hMax - hMin < 1e-15) { hMin -= 1; hMax += 1; }
@@ -3318,44 +3526,60 @@ SOFTWARE.</div>
     const numBins = 60;
     const binW = (hMax - hMin) / numBins;
     const counts = new Int32Array(numBins);
-    for (let i = 0; i < validCount; i++) {
-      const val = validSamples[i];
-      if (val < hMin || val > hMax) continue;
-      let b = Math.floor((val - hMin) / binW);
-      if (b >= numBins) b = numBins - 1;
-      if (b < 0) b = 0;
-      counts[b]++;
+    for (const blk of sortedBlocks) {
+      for (let i = 0; i < blk.length; i++) {
+        const val = blk[i];
+        if (val < hMin || val > hMax) continue;
+        let b = Math.floor((val - hMin) / binW);
+        if (b >= numBins) b = numBins - 1;
+        if (b < 0) b = 0;
+        counts[b]++;
+      }
     }
-    // Convert counts to PDF density so it shares exact Y-scale with Kragten Gaussian PDF
     const densities = new Float64Array(numBins);
     let maxDensity = 0;
     for (let b = 0; b < numBins; b++) {
-      const dens = counts[b] / (validCount * binW);
+      const dens = counts[b] / (totalValid * binW);
       densities[b] = dens;
       if (dens > maxDensity) maxDensity = dens;
     }
 
-    // JCGM 101:2008 §8.1.3 Validation Test (Kragten vs Monte Carlo)
-    const nDig = parseInt(state.sigFigs, 10) || 2;
-    let deltaTol = 0;
-    if (kragtenRes.uc > 0) {
-      const expUc = Math.floor(Math.log10(Math.abs(kragtenRes.uc)));
-      const l = expUc - (nDig - 1);
-      deltaTol = 0.5 * Math.pow(10, l);
-    }
+    // JCGM 101:2008 §8.1.3 Validation Test with 3-way verdict accounting for 95% MC numerical uncertainty
     const krLow = kragtenRes.y0 - kragtenRes.U;
     const krHigh = kragtenRes.y0 + kragtenRes.U;
     const dLow = Math.abs(krLow - yLow);
     const dHigh = Math.abs(krHigh - yHigh);
-    const validated = (deltaTol > 0) ? (dLow <= deltaTol && dHigh <= deltaTol) : (dLow === 0 && dHigh === 0);
+    const dMax = Math.max(dLow, dHigh);
+    const dfBlocks = isAdaptive ? Math.max(1, blocksRun - 1) : 9;
+    const t99Final = studentTTwoTailedQuantile(0.99, dfBlocks);
+    const uLowBand = t99Final * seLow;
+    const uHighBand = t99Final * seHigh;
+    const endpointTol95 = 2 * Math.max(seLow, seHigh);
+
+    let validationStatus = 'VALIDATED';
+    if (deltaTol <= 0) {
+      validationStatus = (dMax === 0) ? 'VALIDATED' : 'DISCREPANCY';
+    } else if ((dLow - uLowBand > deltaTol) || (dHigh - uHighBand > deltaTol)) {
+      validationStatus = 'DISCREPANCY';
+    } else if ((dLow + uLowBand <= deltaTol) && (dHigh + uHighBand <= deltaTol)) {
+      validationStatus = 'VALIDATED';
+    } else if (stabilized && dMax <= deltaTol) {
+      validationStatus = 'VALIDATED';
+    } else {
+      validationStatus = 'INCONCLUSIVE';
+    }
+    const validated = (validationStatus === 'VALIDATED');
 
     const elapsedMs = Math.round(performance.now() - t0);
 
     return {
       ok: true,
-      M,
-      validCount,
-      invalidCount: M - validCount,
+      isAdaptive,
+      blocksRun,
+      stabilized,
+      M: totalRequested,
+      validCount: totalValid,
+      invalidCount: totalRequested - totalValid,
       usedSeed,
       pConf,
       intervalType,
@@ -3371,6 +3595,12 @@ SOFTWARE.</div>
       symHigh,
       shortLow,
       shortHigh,
+      seMean,
+      seStd,
+      seLow,
+      seHigh,
+      endpointTol95,
+      lowDfVars,
       skewness,
       excessKurtosis,
       hMin,
@@ -3383,9 +3613,11 @@ SOFTWARE.</div>
       nDig,
       dLow,
       dHigh,
+      validationStatus,
       validated,
       elapsedMs,
-      sortedSamples: validSamples
+      sortedBlocks,
+      sortedSamples: sortedBlocks[0]
     };
   }
 
@@ -3416,7 +3648,7 @@ SOFTWARE.</div>
     document.getElementById('sigFigs').value = state.sigFigs || '2';
     document.getElementById('enableCorr').checked = !!state.enableCorr;
     ensureMcDefaults(state);
-    document.getElementById('mcTrials').value = String(state.mc.trials || 100000);
+    document.getElementById('mcTrials').value = String(state.mc.trials || 'adaptive');
     document.getElementById('mcConfMode').value = state.mc.confMode || 'match';
     document.getElementById('mcIntervalType').value = state.mc.intervalType || 'symmetric';
     document.getElementById('mcSeed').value = state.mc.seed ?? '';
@@ -3447,6 +3679,12 @@ SOFTWARE.</div>
         grubbsHtml = `<div style="margin-top:4px; font-size:11.5px; color:#059669;">✓ Test outlier di Grubbs (α=0,05): nessun anomalo (G = ${st.grubbs.G.toFixed(2)} ≤ ${st.grubbs.Gcrit.toFixed(2)})</div>`;
       }
     }
+    let lowDfHtml = '';
+    if (st.df <= 2) {
+      lowDfHtml = `<div style="margin-top:6px; padding:5px 8px; border-radius:5px; background:#eff8ff; border:1px solid #93c5fd; color:#0c4a6e; font-size:11.5px;"><strong>ℹ️ Nota JCGM 101 §6.4.9 (ν = ${st.df} ≤ 2)</strong>: con ≤ 3 letture la distribuzione t di Student ha varianza teorica infinita in Monte Carlo (u<sub>MC</sub> instabile). Si raccomandano almeno n ≥ 5 misure ripetute.</div>`;
+    } else if (st.df === 3) {
+      lowDfHtml = `<div style="margin-top:4px; font-size:11.5px; color:#026aa2;">ℹ️ Nota: con n = 4 (ν = 3) la t di Student ha code molto pesanti (curtosi infinita); preferire n ≥ 5–6 letture se possibile.</div>`;
+    }
     return `
       <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Statistiche Serie (Tipo A)</div>
       <div style="font-family:var(--mono); font-size:12.5px; line-height:1.65;">
@@ -3455,6 +3693,7 @@ SOFTWARE.</div>
         Dev. std s = <strong>${fmtNum(st.s, 5)}</strong> &nbsp;|&nbsp; u = s/√n = <strong style="color:var(--primary);">${fmtNum(st.u, 5)}</strong>
       </div>
       ${grubbsHtml}
+      ${lowDfHtml}
       <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm btn-apply-mean" data-idx="${idx}">Usa x̄ come valore x<sub>i</sub> e imposta ν=${st.df}</button>
         <button type="button" class="btn btn-secondary btn-sm btn-typea" data-id="${escapeHtml(varId)}">Chiudi</button>
@@ -3578,6 +3817,37 @@ SOFTWARE.</div>
     wrap.innerHTML = html;
   }
 
+  function renderKpiDiagnosis(kr, mc, isMcDirty) {
+    const kpiStatusEl = document.getElementById('kpiStatus');
+    const kpiDomEl = document.getElementById('kpiDominant');
+    if (!kr || !kr.ok) return;
+
+    const linBadge = kr.hasNonLinearity
+      ? `<span class="badge badge-warn" style="font-size:11.5px;">⚡ Non lin. ${kr.maxNonLinPct.toFixed(1)}%</span>`
+      : `<span class="badge badge-success" style="font-size:11.5px;">✓ Linearità OK</span>`;
+
+    let mcBadge = `<span class="badge badge-info" style="font-size:11.5px;">MC da agg.</span>`;
+    if (mc && mc.ok && !isMcDirty) {
+      if (mc.validationStatus === 'VALIDATED') {
+        mcBadge = `<span class="badge badge-success" style="font-size:11.5px;">✓ MC Validato</span>`;
+      } else if (mc.validationStatus === 'INCONCLUSIVE') {
+        mcBadge = `<span class="badge badge-info" style="font-size:11.5px;">ℹ️ MC Non concl.</span>`;
+      } else {
+        mcBadge = `<span class="badge badge-warn" style="font-size:11.5px;">⚡ Scarto MC</span>`;
+      }
+    }
+    kpiStatusEl.innerHTML = `<div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">${linBadge}${mcBadge}</div>`;
+
+    const dominant = [...kr.items].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
+    const topTxt = dominant ? `Top: ${dominant.var.symbol} (${dominant.pct.toFixed(1)}%)` : '—';
+    if (mc && mc.ok && !isMcDirty) {
+      const diffPctUc = kr.uc > 0 ? ((mc.uMc - kr.uc) / kr.uc) * 100 : 0;
+      kpiDomEl.textContent = `u_MC = ${fmtNum(mc.uMc, 4)} (${diffPctUc >= 0 ? '+' : ''}${diffPctUc.toFixed(1)}%) · ${topTxt}`;
+    } else {
+      kpiDomEl.textContent = `Fonte principale: ${topTxt.replace('Top: ', '')}`;
+    }
+  }
+
   function renderAllResults() {
     const res = calculateKragten();
     lastResult = res;
@@ -3643,8 +3913,7 @@ SOFTWARE.</div>
     const unit = (state.yUnit || '').trim();
     const uSuffix = unit ? ' ' + unit : '';
     const ySym = (state.ySymbol || 'y').trim();
-    const sigFigs = parseInt(state.sigFigs, 10) || 2;
-    const gum = formatGumResult(res.y0, res.U, unit, sigFigs);
+    const gum = formatGumResult(res.y0, res.U, unit, state.sigFigs);
 
     // KPI Cards
     document.getElementById('kpiRounded').textContent = `${ySym} = ${gum.text}`;
@@ -3658,23 +3927,15 @@ SOFTWARE.</div>
     const kLabel = state.kMode === 'ws' ? `t(${Math.round(res.pConf*10000)/100}%)` : 'fisso';
     document.getElementById('kpiKInfo').textContent = `k = ${res.k.toFixed(3)} (${kLabel}) | ν_eff = ${nuStr}`;
 
-    const dominant = [...res.items].sort((a, b) => b.pct - a.pct)[0];
-    if (res.hasNonLinearity) {
-      document.getElementById('kpiStatus').innerHTML = `<span class="badge badge-warn" style="font-size:13px;">⚡ Non linearità (${res.maxNonLinPct.toFixed(1)}%)</span>`;
-    } else {
-      document.getElementById('kpiStatus').innerHTML = `<span class="badge badge-success" style="font-size:13px;">✓ Linearità verificata</span>`;
-    }
-    document.getElementById('kpiDominant').textContent = dominant
-      ? `Fonte principale: ${dominant.var.symbol} (${dominant.pct.toFixed(1)}%)`
-      : '—';
+    mcDirty = true;
+    renderKpiDiagnosis(res, lastMcResult, mcDirty);
 
     renderBudgetTable(res, unit, ySym);
     renderParetoChart(res);
     renderWhatIfPanel(res);
     renderKragtenMatrix(res, ySym);
-    renderConformitySection(res, mcDirty ? null : lastMcResult);
+    renderConformitySection(res, null);
 
-    mcDirty = true;
     const mcTabActive = document.getElementById('tab-montecarlo').classList.contains('active');
     if (mcTabActive) {
       scheduleMcUpdate(300);
@@ -3745,11 +4006,13 @@ SOFTWARE.</div>
 
     let covRow = '';
     if (res.hasCorrelations) {
+      const covSign = res.covPct > 0 ? '+' : '';
       covRow = `
         <tr style="background:#fffbeb;">
           <td colspan="6"><strong>Termine di covarianza (2 · Σ r<sub>ij</sub> · u<sub>i</sub> · u<sub>j</sub>)</strong></td>
           <td class="num" style="font-weight:700;">${fmtNum(res.covTerm, 4)}</td>
-          <td colspan="3" style="font-size:12px; color:var(--warn);">Incluso in u<sub>c</sub>²</td>
+          <td class="num" style="font-weight:700; color:var(--warn);">${covSign}${(res.covPct || 0).toFixed(1)}%</td>
+          <td colspan="2" style="font-size:11.5px; color:var(--warn);">Quota su u<sub>c</sub>²</td>
         </tr>
       `;
     }
@@ -3775,17 +4038,22 @@ SOFTWARE.</div>
 
   function renderParetoChart(res) {
     const wrap = document.getElementById('paretoChart');
-    const sorted = [...res.items].sort((a, b) => b.pct - a.pct);
+    const entries = res.items.map(it => ({ label: it.var.symbol, pct: it.pct, isCov: false }));
+    if (res.hasCorrelations && Math.abs(res.covPct || 0) > 0.05) {
+      entries.push({ label: 'Cov(r)', pct: res.covPct, isCov: true });
+    }
+    const sorted = entries.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
     if (sorted.length === 0) { wrap.innerHTML = ''; return; }
+    const maxScale = Math.max(100, ...sorted.map(e => Math.abs(e.pct)));
 
     const rowH = 34;
-    const padTop = 8, padBottom = 26, padLeft = 72, padRight = 56;
+    const padTop = 8, padBottom = 26, padLeft = 72, padRight = 64;
     const width = 480;
     const height = Math.max(120, padTop + sorted.length * rowH + padBottom);
     const chartW = width - padLeft - padRight;
 
     const gridLines = [0, 25, 50, 75, 100].map(pct => {
-      const gx = padLeft + (pct / 100) * chartW;
+      const gx = padLeft + (pct / maxScale) * chartW;
       return `
         <line x1="${gx.toFixed(1)}" y1="${padTop}" x2="${gx.toFixed(1)}" y2="${height - padBottom}" stroke="#e2e8f0" stroke-dasharray="${pct === 0 ? '' : '3,3'}" />
         <text x="${gx.toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#64748b">${pct}%</text>
@@ -3794,13 +4062,15 @@ SOFTWARE.</div>
 
     const bars = sorted.map((it, idx) => {
       const y = padTop + idx * rowH;
-      const barW = Math.max(2, (it.pct / 100) * chartW);
-      const fillId = idx === 0 ? 'url(#pGrad1)' : idx === 1 ? 'url(#pGrad2)' : '#94a3b8';
+      const absPct = Math.abs(it.pct);
+      const barW = Math.max(2, Math.min(chartW, (absPct / maxScale) * chartW));
+      const fillId = it.isCov ? (it.pct < 0 ? '#d97706' : '#6366f1') : (idx === 0 ? 'url(#pGrad1)' : idx === 1 ? 'url(#pGrad2)' : '#94a3b8');
+      const pctText = (it.isCov && it.pct > 0 ? '+' : '') + it.pct.toFixed(1) + '%';
       return `
-        <text x="${padLeft - 9}" y="${y + 20}" text-anchor="end" font-size="12" font-weight="700" font-family="Consolas, monospace" fill="#0f172a">${escapeHtml(it.var.symbol)}</text>
+        <text x="${padLeft - 9}" y="${y + 20}" text-anchor="end" font-size="12" font-weight="700" font-family="Consolas, monospace" fill="#0f172a">${escapeHtml(it.label)}</text>
         <rect x="${padLeft}" y="${y + 7}" width="${chartW}" height="18" rx="5" fill="#f1f5f9" />
         <rect x="${padLeft}" y="${y + 7}" width="${barW.toFixed(1)}" height="18" rx="5" fill="${fillId}" />
-        <text x="${padLeft + chartW + 7}" y="${y + 20}" font-size="11.5" font-weight="700" font-family="Consolas, monospace" fill="#334155">${it.pct.toFixed(1)}%</text>
+        <text x="${padLeft + chartW + 7}" y="${y + 20}" font-size="11.5" font-weight="700" font-family="Consolas, monospace" fill="${it.isCov ? '#b45309' : '#334155'}">${pctText}</text>
       `;
     }).join('');
 
@@ -3991,46 +4261,59 @@ SOFTWARE.</div>
       return;
     }
 
-    alertEl.innerHTML = mc.invalidCount > 0
-      ? `<div class="alert alert-warn"><span>⚠️ ${mc.invalidCount.toLocaleString('it-IT')} campioni su ${mc.M.toLocaleString('it-IT')} sono stati esclusi perché fuori dal dominio matematico (NaN/Inf).</span></div>`
-      : '';
+    let alertsHtml = '';
+    if (mc.invalidCount > 0) {
+      alertsHtml += `<div class="alert alert-warn"><span>⚠️ ${mc.invalidCount.toLocaleString('it-IT')} campioni su ${mc.M.toLocaleString('it-IT')} sono stati esclusi perché fuori dal dominio matematico (NaN/Inf).</span></div>`;
+    }
+    if (mc.lowDfVars && mc.lowDfVars.length > 0) {
+      const listTxt = mc.lowDfVars.map(x => `${x.symbol} (ν=${x.df})`).join(', ');
+      alertsHtml += `<div class="alert alert-info"><span>ℹ️ <strong>Avviso pochi gradi di libertà Tipo A</strong> [${escapeHtml(listTxt)}]: per ν ≤ 2 la distribuzione t di Student (JCGM 101 §6.4.9) ha varianza teorica infinita, per cui u<sub>MC</sub> può risultare molto più grande e variabile di u<sub>c</sub> Kragten. Valutare l'intervallo di copertura [y<sub>low</sub> ; y<sub>high</sub>] o aumentare il numero di misure ripetute (n ≥ 5).</span></div>`;
+    }
+    alertEl.innerHTML = alertsHtml;
 
     const unit = (state.yUnit || '').trim();
     const uSuffix = unit ? ' ' + unit : '';
     const ySym = (state.ySymbol || 'y').trim();
     const pPct = (mc.pConf * 100).toFixed(2).replace('.', ',');
+    const modeTag = mc.isAdaptive ? `Adattivo (${mc.blocksRun}×10⁵${mc.stabilized ? ' ✓' : ''})` : 'M fisso';
 
-    badgeEl.textContent = `M = ${mc.validCount.toLocaleString('it-IT')} · p = ${pPct}% · ${mc.elapsedMs} ms · seed ${mc.usedSeed}`;
+    badgeEl.textContent = `${modeTag} · M = ${mc.validCount.toLocaleString('it-IT')} · p = ${pPct}% · ${mc.elapsedMs} ms · seed ${mc.usedSeed}`;
 
-    // Update KPI Card 4 with live MC validation status
-    const kpiStatusEl = document.getElementById('kpiStatus');
-    const kpiDomEl = document.getElementById('kpiDominant');
-    if (mc.validated) {
-      kpiStatusEl.innerHTML = `<span class="badge badge-success" style="font-size:12.5px;">✓ Validato Monte Carlo</span>`;
-    } else {
-      kpiStatusEl.innerHTML = `<span class="badge badge-warn" style="font-size:12.5px;">⚡ Scarto Kragten / MC</span>`;
-    }
-    const diffPctUc = kr.uc > 0 ? ((mc.uMc - kr.uc) / kr.uc) * 100 : 0;
-    const dominant = [...kr.items].sort((a, b) => b.pct - a.pct)[0];
-    kpiDomEl.textContent = `MC u = ${fmtNum(mc.uMc, 4)} (${diffPctUc >= 0 ? '+' : ''}${diffPctUc.toFixed(1)}%) · Top: ${dominant ? dominant.var.symbol : '—'}`;
+    // Update KPI Card 4 showing BOTH linearity and MC validation
+    renderKpiDiagnosis(kr, mc, false);
 
-    // JCGM 101:2008 §8.1 Validation Banner
+    // JCGM 101:2008 §8.1 Validation Banner (3-way: VALIDATED, INCONCLUSIVE, DISCREPANCY)
     const maxD = Math.max(mc.dLow, mc.dHigh);
-    if (mc.validated) {
+    const numTolTxt = Number.isFinite(mc.endpointTol95) ? ` · ±2s_MC = ${fmtNum(mc.endpointTol95, 3)}` : '';
+    if (mc.validationStatus === 'VALIDATED') {
       valEl.innerHTML = `
         <div class="mc-valid-box mc-valid-ok">
           <div>
             <div style="font-weight:700; font-size:14px;">✅ METODO KRAGTEN VALIDATO DA MONTE CARLO (JCGM 101:2008 §8.1)</div>
             <div style="font-size:12.5px; margin-top:3px;">
               Gli estremi dell'intervallo di copertura concordano entro la tolleranza numerica <strong>δ = ${fmtNum(mc.deltaTol, 3)}${escapeHtml(uSuffix)}</strong> (${mc.nDig} cifre significative su u<sub>c</sub>):
-              d<sub>low</sub> = ${fmtNum(mc.dLow, 3)} ≤ δ &nbsp;e&nbsp; d<sub>high</sub> = ${fmtNum(mc.dHigh, 3)} ≤ δ.
+              d<sub>low</sub> = ${fmtNum(mc.dLow, 3)} ≤ δ &nbsp;e&nbsp; d<sub>high</sub> = ${fmtNum(mc.dHigh, 3)} ≤ δ${escapeHtml(numTolTxt)}.
             </div>
           </div>
           <span class="badge badge-success" style="font-size:12px;">max(d) = ${fmtNum(maxD, 3)} ≤ ${fmtNum(mc.deltaTol, 3)}</span>
         </div>
       `;
+    } else if (mc.validationStatus === 'INCONCLUSIVE') {
+      valEl.innerHTML = `
+        <div class="mc-valid-box mc-valid-inc">
+          <div>
+            <div style="font-weight:700; font-size:14px;">ℹ️ CONFRONTO NON CONCLUSIVO — PRECISIONE NUMERICA MC INSUFFICIENTE (JCGM 101 §7.9)</div>
+            <div style="font-size:12.5px; margin-top:3px;">
+              Lo scarto osservato (d<sub>low</sub> = ${fmtNum(mc.dLow, 3)}, d<sub>high</sub> = ${fmtNum(mc.dHigh, 3)}) è vicino alla tolleranza <strong>δ = ${fmtNum(mc.deltaTol, 3)}${escapeHtml(uSuffix)}</strong>, ma l'incertezza numerica della simulazione sugli estremi (<strong>±2s = ${fmtNum(mc.endpointTol95, 3)}</strong>) supera δ.
+              Seleziona <strong>Adattivo JCGM 101 §7.9 (auto)</strong> o aumenta il numero di simulazioni M per stabilizzare il verdetto.
+            </div>
+          </div>
+          <span class="badge badge-info" style="font-size:12px;">±2s = ${fmtNum(mc.endpointTol95, 3)} &gt; δ</span>
+        </div>
+      `;
     } else {
       const reasons = [];
+      if (mc.lowDfVars && mc.lowDfVars.length > 0) reasons.push(`pochi gradi di libertà Tipo A (${mc.lowDfVars.map(x => x.symbol + ' ν=' + x.df).join(', ')})`);
       if (Math.abs(mc.skewness) > 0.25) reasons.push(`asimmetria distribuzione (skewness = ${mc.skewness.toFixed(2)})`);
       if (Math.abs(mc.excessKurtosis) > 0.5) reasons.push(`forma non gaussiana (curtosi = ${mc.excessKurtosis.toFixed(2)})`);
       if (kr.hasNonLinearity) reasons.push(`non linearità del modello (${kr.maxNonLinPct.toFixed(1)}%)`);
@@ -4042,7 +4325,7 @@ SOFTWARE.</div>
             <div style="font-weight:700; font-size:14px;">⚠️ DISCREPANZA TRA KRAGTEN E MONTE CARLO (JCGM 101:2008 §8.1)</div>
             <div style="font-size:12.5px; margin-top:3px;">
               Lo scarto supera la tolleranza numerica <strong>δ = ${fmtNum(mc.deltaTol, 3)}${escapeHtml(uSuffix)}</strong> (${mc.nDig} cifre sig.):
-              d<sub>low</sub> = <strong>${fmtNum(mc.dLow, 3)}</strong>, d<sub>high</sub> = <strong>${fmtNum(mc.dHigh, 3)}</strong>. ${escapeHtml(reasonTxt)}
+              d<sub>low</sub> = <strong>${fmtNum(mc.dLow, 3)}</strong>, d<sub>high</sub> = <strong>${fmtNum(mc.dHigh, 3)}</strong>${escapeHtml(numTolTxt)}. ${escapeHtml(reasonTxt)}
               In questi casi la norma JCGM 101 raccomanda di riportare l'intervallo Monte Carlo.
             </div>
           </div>
@@ -4236,9 +4519,9 @@ SOFTWARE.</div>
 
   function renderMcCompareTable(kr, mc, unit, ySym) {
     const uSuffix = unit ? ' ' + unit : '';
-    const sigFigs = parseInt(state.sigFigs, 10) || 2;
-    const gumKr = formatGumResult(kr.y0, kr.U, unit, sigFigs);
-    const gumMc = formatGumResult(mc.mean, mc.UMc, unit, sigFigs);
+    const { digits: sigFigs, ceil } = parseSigFigsConfig(state.sigFigs);
+    const gumKr = formatGumResult(kr.y0, kr.U, unit, state.sigFigs);
+    const gumMc = formatGumResult(mc.mean, mc.UMc, unit, state.sigFigs);
     const krLow = kr.y0 - kr.U, krHigh = kr.y0 + kr.U;
 
     const diffY = mc.mean - kr.y0;
@@ -4307,11 +4590,11 @@ SOFTWARE.</div>
             <td style="font-size:12px; color:var(--text-muted);">Simmetrico: [${fmtNum(mc.symLow, 6)} ; ${fmtNum(mc.symHigh, 6)}]</td>
           </tr>
           <tr style="background:#f8fafc; border-top:2px solid #94a3b8;">
-            <td><strong>Risultato Finale Arrotondato (${sigFigs} cifre sig.)</strong></td>
+            <td><strong>Risultato Finale Arrotondato (${sigFigs} cifre sig.${ceil ? ', eccesso' : ''})</strong></td>
             <td class="num col-kr" style="color:#0c4a6e;"><strong>${escapeHtml(ySym)} = ${escapeHtml(gumKr.text)}</strong></td>
             <td class="num col-mc" style="color:#0f766e;"><strong>${escapeHtml(ySym)} = ${escapeHtml(gumMc.text)}</strong></td>
             <td class="num" style="font-size:12px;">${mc.intervalType === 'shortest' ? 'Shortest' : 'Simmetrico'} (${pPct}%)</td>
-            <td>${mc.validated ? '<span class="badge badge-success">Validato JCGM 101</span>' : '<span class="badge badge-warn">Preferire MC</span>'}</td>
+            <td>${mc.validationStatus === 'VALIDATED' ? '<span class="badge badge-success">Validato JCGM 101</span>' : mc.validationStatus === 'INCONCLUSIVE' ? '<span class="badge badge-info">Non conclusivo</span>' : '<span class="badge badge-warn">Preferire MC</span>'}</td>
           </tr>
         </tbody>
       </table>
@@ -4373,14 +4656,28 @@ SOFTWARE.</div>
       }
     }
     const ucSim = Math.sqrt(Math.max(0, sumSq + cov));
-    const USim = res.k * ucSim;
+    let kSim = res.k;
+    let nuSimNote = '';
+    if (state.kMode === 'ws') {
+      let wsDen = 0;
+      for (let i = 0; i < items.length; i++) {
+        const df = items[i].var.dfNum;
+        if (Number.isFinite(df) && df > 0 && scaledUi[i] !== 0) {
+          wsDen += Math.pow(scaledUi[i], 4) / df;
+        }
+      }
+      const nuSim = (wsDen > 0 && ucSim > 0) ? (Math.pow(ucSim, 4) / wsDen) : Infinity;
+      const pConf = parseLocaleNumber(state.confLevel) || 0.95;
+      kSim = studentTTwoTailedQuantile(pConf, nuSim);
+      nuSimNote = ` · k<sub>sim</sub> = ${kSim.toFixed(2)} (ν<sub>eff</sub> = ${Number.isFinite(nuSim) ? Math.floor(nuSim) : '∞'})`;
+    }
+    const USim = kSim * ucSim;
     const deltaPct = res.U > 0 ? ((USim - res.U) / res.U) * 100 : 0;
     const unit = (state.yUnit || '').trim();
     const uSuffix = unit ? ' ' + unit : '';
     const color = deltaPct < -0.5 ? '#059669' : (deltaPct > 0.5 ? '#dc2626' : '#0369a1');
     const sign = deltaPct > 0 ? '+' : '';
-    const sigFigs = parseInt(state.sigFigs, 10) || 2;
-    const gumSim = formatGumResult(res.y0, USim, unit, sigFigs);
+    const gumSim = formatGumResult(res.y0, USim, unit, state.sigFigs);
 
     box.innerHTML = `
       <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-soft);">Scenario Simulato What-If</div>
@@ -4388,7 +4685,7 @@ SOFTWARE.</div>
         U<sub>sim</sub> = ${fmtNum(USim, 4)}${escapeHtml(uSuffix)} (${sign}${deltaPct.toFixed(1)}%)
       </div>
       <div style="font-family:var(--mono); font-size:12px; color:var(--text-muted); line-height:1.6;">
-        u<sub>c,sim</sub> = ${fmtNum(ucSim, 4)}${escapeHtml(uSuffix)} (attuale: ${fmtNum(res.uc, 4)})<br>
+        u<sub>c,sim</sub> = ${fmtNum(ucSim, 4)}${escapeHtml(uSuffix)} (attuale: ${fmtNum(res.uc, 4)})${nuSimNote}<br>
         Risultato simulato: <strong>${escapeHtml(state.ySymbol || 'y')} = ${escapeHtml(gumSim.text)}</strong>
       </div>
     `;
@@ -4464,13 +4761,22 @@ SOFTWARE.</div>
       pcKr = (y >= lsl && y <= usl) ? 1 : 0;
     }
 
-    // Specific conformance probability Pc (Monte Carlo exact empirical)
+    // Specific conformance probability Pc (Monte Carlo exact empirical across all sorted blocks)
     let pcMc = null;
-    if (mc && mc.ok && mc.sortedSamples && mc.sortedSamples.length > 0) {
-      const arr = mc.sortedSamples;
-      const loIdx = hasLsl ? lowerBound(arr, lsl) : 0;
-      const hiIdx = hasUsl ? upperBound(arr, usl) : arr.length;
-      pcMc = Math.max(0, Math.min(1, (hiIdx - loIdx) / arr.length));
+    if (mc && mc.ok) {
+      const blks = (mc.sortedBlocks && mc.sortedBlocks.length > 0)
+        ? mc.sortedBlocks
+        : (mc.sortedSamples && mc.sortedSamples.length > 0 ? [mc.sortedSamples] : []);
+      if (blks.length > 0) {
+        let inSpec = 0, tot = 0;
+        for (const arr of blks) {
+          const loIdx = hasLsl ? lowerBound(arr, lsl) : 0;
+          const hiIdx = hasUsl ? upperBound(arr, usl) : arr.length;
+          inSpec += (hiIdx - loIdx);
+          tot += arr.length;
+        }
+        if (tot > 0) pcMc = Math.max(0, Math.min(1, inSpec / tot));
+      }
     }
 
     return {
@@ -4735,8 +5041,7 @@ SOFTWARE.</div>
     const r = lastResult;
     const unit = (state.yUnit || '').trim();
     const ySym = (state.ySymbol || 'y').trim();
-    const sigFigs = parseInt(state.sigFigs, 10) || 2;
-    const gum = formatGumResult(r.y0, r.U, unit, sigFigs);
+    const gum = formatGumResult(r.y0, r.U, unit, state.sigFigs);
     const pApprox = state.kMode === 'ws'
       ? `${(r.pConf * 100).toFixed(1)}%`
       : `≈ ${(erf(r.k / Math.SQRT2) * 100).toFixed(1)}%`;
@@ -4818,7 +5123,7 @@ SOFTWARE.</div>
     lines.push([q('Gradi di libertà effettivi nu_eff'), Number.isFinite(r.nuEff) ? numIt(r.nuEff) : q('∞')].join(sep));
     lines.push([q('Fattore di copertura k'), numIt(r.k)].join(sep));
     lines.push([q('Incertezza estesa U'), numIt(r.U), q(state.yUnit)].join(sep));
-    const gum = formatGumResult(r.y0, r.U, state.yUnit, parseInt(state.sigFigs, 10) || 2);
+    const gum = formatGumResult(r.y0, r.U, state.yUnit, state.sigFigs);
     lines.push([q('Risultato arrotondato GUM'), q(`${state.ySymbol} = ${gum.text}`)].join(sep));
     lines.push('');
 
@@ -4853,7 +5158,8 @@ SOFTWARE.</div>
       lines.push([q('Estremo inferiore'), numIt(r.y0 - r.U), numIt(m.yLow), numIt(m.dLow)].join(sep));
       lines.push([q('Estremo superiore'), numIt(r.y0 + r.U), numIt(m.yHigh), numIt(m.dHigh)].join(sep));
       lines.push([q('Asimmetria (Skewness)'), '', numIt(Number(m.skewness.toFixed(4))), q(`Curtosi eccesso: ${m.excessKurtosis.toFixed(4)}`)].join(sep));
-      lines.push([q('Validazione JCGM 101 §8.1'), q(`Tolleranza delta = ${m.deltaTol}`), q(m.validated ? 'VALIDATO' : 'DISCREPANZA'), ''].join(sep));
+      const vLabel = m.validationStatus === 'VALIDATED' ? 'VALIDATO' : (m.validationStatus === 'INCONCLUSIVE' ? 'NON CONCLUSIVO' : 'DISCREPANZA');
+      lines.push([q('Validazione JCGM 101 §8.1'), q(`Tolleranza delta = ${m.deltaTol}`), q(vLabel), q(m.isAdaptive ? `Adattivo (${m.blocksRun} blocchi)` : 'M fisso')].join(sep));
     }
 
     const cf = evaluateConformity(r, lastMcResult);
@@ -5106,7 +5412,7 @@ SOFTWARE.</div>
     // Monte Carlo Controls
     document.getElementById('mcTrials').addEventListener('change', e => {
       ensureMcDefaults(state);
-      state.mc.trials = parseInt(e.target.value, 10) || 100000;
+      state.mc.trials = e.target.value === 'adaptive' ? 'adaptive' : (parseInt(e.target.value, 10) || 100000);
       saveToLocal();
       runAndRenderMonteCarlo(true);
     });

@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "title": "Validazione NIST Caso 3 — Tipo A, Student-t e Welch-Satterthwaite",
+    "code": "ISO/IEC 17025 - Val. Caso 3",
+    "operator": "Validazione Software",
+    "date": "2026-12-11",
+    "notes": "Serie n=6 letture diametro (nu = 5) + Tipo B (p = 95%)"
+  },
+  "ySymbol": "rho",
+  "yUnit": "g/cm³",
+  "formula": "(4 * m) / (pi * d^2 * h)",
+  "kragtenMode": "symmetric",
+  "kMode": "ws",
+  "kValue": 2,
+  "confLevel": "0.95",
+  "sigFigs": "2",
+  "enableCorr": false,
+  "correlations": {},
+  "mc": {
+    "trials": "adaptive",
+    "confMode": "0.95",
+    "intervalType": "symmetric",
+    "seed": "202612"
+  },
+  "specs": {
+    "lsl": "",
+    "usl": "",
+    "rule": "guard_U",
+    "guardFactor": "0.5"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "symbol": "m",
+      "desc": "Massa cilindro (U=0.04, k=2)",
+      "value": "154.32",
+      "unit": "g",
+      "dist": "normal_k",
+      "uncInput": "0.04",
+      "divisor": "2",
+      "df": "",
+      "series": ""
+    },
+    {
+      "id": "v2",
+      "symbol": "d",
+      "desc": "Diametro medio (6 misure, nu=5)",
+      "value": "2.504",
+      "unit": "cm",
+      "dist": "typeA",
+      "uncInput": "0",
+      "divisor": "1",
+      "df": "5",
+      "series": "2.501; 2.506; 2.503; 2.507; 2.502; 2.505"
+    },
+    {
+      "id": "v3",
+      "symbol": "h",
+      "desc": "Altezza cilindro (±0.005 cm)",
+      "value": "4.010",
+      "unit": "cm",
+      "dist": "rectangular",
+      "uncInput": "0.005",
+      "divisor": "1.7321",
+      "df": "",
+      "series": ""
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "title": "Validazione NIST Caso 1 — EURACHEM CG 4 (Cd)",
+    "code": "ISO/IEC 17025 - Val. Caso 1",
+    "operator": "Validazione Software",
+    "date": "2026-12-11",
+    "notes": "Confronto con NIST Uncertainty Machine (p = 95%)"
+  },
+  "ySymbol": "c",
+  "yUnit": "mg/L",
+  "formula": "(1000 * m * P) / V",
+  "kragtenMode": "symmetric",
+  "kMode": "ws",
+  "kValue": 1.96,
+  "confLevel": "0.95",
+  "sigFigs": "2",
+  "enableCorr": false,
+  "correlations": {},
+  "mc": {
+    "trials": "adaptive",
+    "confMode": "0.95",
+    "intervalType": "symmetric",
+    "seed": "202612"
+  },
+  "specs": {
+    "lsl": "",
+    "usl": "",
+    "rule": "guard_U",
+    "guardFactor": "0.5"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "symbol": "m",
+      "desc": "Massa cadmio pesata",
+      "value": "100.28",
+      "unit": "mg",
+      "dist": "direct",
+      "uncInput": "0.05",
+      "divisor": "1",
+      "df": "",
+      "series": ""
+    },
+    {
+      "id": "v2",
+      "symbol": "P",
+      "desc": "Purezza metallo (±0.0001)",
+      "value": "0.9999",
+      "unit": "1",
+      "dist": "rectangular",
+      "uncInput": "0.0001",
+      "divisor": "1.7321",
+      "df": "",
+      "series": ""
+    },
+    {
+      "id": "v3",
+      "symbol": "V",
+      "desc": "Volume matraccio 100 mL",
+      "value": "100",
+      "unit": "mL",
+      "dist": "direct",
+      "uncInput": "0.07",
+      "divisor": "1",
+      "df": "",
+      "series": ""
+    }
+  ]
+}

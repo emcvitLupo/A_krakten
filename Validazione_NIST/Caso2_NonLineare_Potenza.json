@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "title": "Validazione NIST Caso 2 — Modello Non Lineare (P = V^2 / R)",
+    "code": "ISO/IEC 17025 - Val. Caso 2",
+    "operator": "Validazione Software",
+    "date": "2026-12-11",
+    "notes": "Test forte non linearità e asimmetria Monte Carlo (p = 95%)"
+  },
+  "ySymbol": "P",
+  "yUnit": "W",
+  "formula": "V^2 / R",
+  "kragtenMode": "symmetric",
+  "kMode": "ws",
+  "kValue": 1.96,
+  "confLevel": "0.95",
+  "sigFigs": "2",
+  "enableCorr": false,
+  "correlations": {},
+  "mc": {
+    "trials": "adaptive",
+    "confMode": "0.95",
+    "intervalType": "symmetric",
+    "seed": "202612"
+  },
+  "specs": {
+    "lsl": "",
+    "usl": "",
+    "rule": "guard_U",
+    "guardFactor": "0.5"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "symbol": "V",
+      "desc": "Tensione con incertezza 10%",
+      "value": "12.0",
+      "unit": "V",
+      "dist": "direct",
+      "uncInput": "1.2",
+      "divisor": "1",
+      "df": "",
+      "series": ""
+    },
+    {
+      "id": "v2",
+      "symbol": "R",
+      "desc": "Resistenza uniforme ±2 Ohm",
+      "value": "100.0",
+      "unit": "Ω",
+      "dist": "rectangular",
+      "uncInput": "2.0",
+      "divisor": "1.7321",
+      "df": "",
+      "series": ""
+    }
+  ]
+}

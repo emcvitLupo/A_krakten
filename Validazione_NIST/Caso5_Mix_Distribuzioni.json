@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "title": "Validazione NIST Caso 5 — Mix Rettangolare + Triangolare + A U",
+    "code": "ISO/IEC 17025 - Val. Caso 5",
+    "operator": "Validazione Software",
+    "date": "2026-12-11",
+    "notes": "Convoluzione di 3 distribuzioni non gaussiane (p = 95%)"
+  },
+  "ySymbol": "T",
+  "yUnit": "°C",
+  "formula": "x1 + x2 + x3",
+  "kragtenMode": "symmetric",
+  "kMode": "ws",
+  "kValue": 1.96,
+  "confLevel": "0.95",
+  "sigFigs": "2",
+  "enableCorr": false,
+  "correlations": {},
+  "mc": {
+    "trials": "adaptive",
+    "confMode": "0.95",
+    "intervalType": "symmetric",
+    "seed": "202612"
+  },
+  "specs": {
+    "lsl": "",
+    "usl": "",
+    "rule": "guard_U",
+    "guardFactor": "0.5"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "symbol": "x1",
+      "desc": "Temperatura letta (Uniforme ±0.30)",
+      "value": "20.00",
+      "unit": "°C",
+      "dist": "rectangular",
+      "uncInput": "0.30",
+      "divisor": "1.7321",
+      "df": "",
+      "series": ""
+    },
+    {
+      "id": "v2",
+      "symbol": "x2",
+      "desc": "Correzione sonda (Triangolare ±0.24)",
+      "value": "0.00",
+      "unit": "°C",
+      "dist": "triangular",
+      "uncInput": "0.24",
+      "divisor": "2.4495",
+      "df": "",
+      "series": ""
+    },
+    {
+      "id": "v3",
+      "symbol": "x3",
+      "desc": "Ciclo termostato (A U / Arcsine ±0.20)",
+      "value": "0.00",
+      "unit": "°C",
+      "dist": "ushaped",
+      "uncInput": "0.20",
+      "divisor": "1.4142",
+      "df": "",
+      "series": ""
+    }
+  ]
+}
