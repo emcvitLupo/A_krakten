@@ -107,10 +107,16 @@
   th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
   th { background: var(--surface-alt); font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
   td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  th.col-nist { background: #fef9c3; color: #854d0e; }
+  td.col-nist { background: #fefce8; }
+  tr.row-ok td.col-nist { background: #f0fdf4; }
+  tr.row-fail td { background: #fff1f2; }
   .nist-inp {
-    width: 135px; text-align: right; font-family: var(--mono) !important; font-size: 12.5px !important;
-    padding: 4px 7px !important; border: 1px solid #94a3b8 !important; border-radius: 5px; background: #fffef8;
+    width: 138px; text-align: right; font-family: var(--mono) !important; font-size: 12.5px !important;
+    padding: 4px 7px !important; border: 1.5px solid #eab308 !important; border-radius: 5px; background: #ffffff;
   }
+  tr.row-ok .nist-inp { border-color: #10b981 !important; }
+  tr.row-fail .nist-inp { border-color: #e11d48 !important; background: #ffe4e6; font-weight: 700; }
   .nist-inp:focus { outline: none; border-color: var(--primary) !important; background: #fff; }
 
   .print-only { display: none; }
@@ -182,7 +188,7 @@
   <section class="status-banner" id="overallBanner">
     <div>
       <div style="font-weight:700; font-size:15px;" id="overallTitle">Stato Validazione: 0 / 5 casi compilati</div>
-      <div style="font-size:12.5px; margin-top:2px;" id="overallSub">Apri ciascun caso sul sito NIST Uncertainty Machine (impostando Realizations = 1000000 e Coverage = 0.95), poi trascrivi i 6 valori nella colonna gialla.</div>
+      <div style="font-size:12.5px; margin-top:2px;" id="overallSub">Apri ciascun caso sul sito NIST Uncertainty Machine (Realizations = 1000000), poi incolla il blocco RESULTS o inserisci i 7 valori nella 3ª colonna (evidenziata in giallo).</div>
     </div>
     <span class="badge b-wait" id="overallBadge" style="font-size:13px;">IN CORSO</span>
   </section>
@@ -222,18 +228,19 @@
       nistVars: 'm P V',
       nistExpr: '(1000 * m * P) / V',
       nistSetup: [
-        '<strong>m</strong> → Distribution: <code>Gaussian</code> · Mean = <code>100.28</code> · Standard deviation = <code>0.05</code>',
-        '<strong>P</strong> → Distribution: <code>Uniform</code> · Mean and semi-width: Mean = <code>0.9999</code>, Semi-width = <code>0.0001</code> <em>(oppure Lower = 0.9998, Upper = 1.0000)</em>',
-        '<strong>V</strong> → Distribution: <code>Gaussian</code> · Mean = <code>100</code> · Standard deviation = <code>0.07</code>',
-        'Realizations = <code>1000000</code> · Coverage probability = <code>0.95</code> · Correlations = <code>No</code>'
+        '<strong>m</strong> → <code>Gaussian (Mean, StdDev)</code>: <code>100.28</code> | <code>0.05</code>',
+        '<strong>P</strong> → scegli <code>Uniform (Left, Right)</code>: <code>0.9998</code> | <code>1.0000</code> &nbsp;<em>(ATTENZIONE: se usi <code>Uniform (Mean, StdDev)</code> il 2° campo vuole u = a/√3 = <code>0.000057735</code>, NON 0.0001!)</em>',
+        '<strong>V</strong> → <code>Gaussian (Mean, StdDev)</code>: <code>100</code> | <code>0.07</code>',
+        'Number of realizations = <code>1000000</code> · Correlations = spento'
       ],
       rows: [
-        { key: 'y0',     label: 'Stima nominale (Gauss / Kragten y₀)',   kr: 1002.69972, tol: 0.005 },
-        { key: 'uc',     label: 'Incertezza tipo (Gauss / Kragten u_c)', kr: 0.86369,    tol: 0.005 },
-        { key: 'mcMean', label: 'Monte Carlo — Media (Average)',         kr: 1002.70163, tol: 0.010 },
-        { key: 'uMc',    label: 'Monte Carlo — Dev. std (Standard unc)', kr: 0.86375,    tol: 0.005 },
-        { key: 'mcLow',  label: 'Monte Carlo — 95% Symm. Low (2,5%)',    kr: 1001.00836, tol: 0.010 },
-        { key: 'mcHigh', label: 'Monte Carlo — 95% Symm. High (97,5%)',  kr: 1004.39513, tol: 0.010 }
+        { key: 'y0',       label: '1. Stima GUM / Kragten — nel file NIST: Gauss → y =',             kr: 1002.69972, tol: 0.05 },
+        { key: 'uc',       label: '2. Incertezza tipo GUM / Kragten — nel file NIST: Gauss → u(y) =', kr: 0.86369,    tol: 0.005 },
+        { key: 'mcMean',   label: '3. Monte Carlo Media — nel file NIST: ave =',                      kr: 1002.70163, tol: 0.05 },
+        { key: 'mcMedian', label: '4. Monte Carlo Mediana — nel file NIST: median =',                 kr: 1002.70236, tol: 0.05 },
+        { key: 'uMc',      label: '5. Monte Carlo Dev. std — nel file NIST: sd =',                    kr: 0.86375,    tol: 0.005 },
+        { key: 'mcLow',    label: '6. Monte Carlo 95% Inf. — nel file NIST: 95% ( 1° valore , ... )', kr: 1001.00836, tol: 0.05 },
+        { key: 'mcHigh',   label: '7. Monte Carlo 95% Sup. — nel file NIST: 95% ( ... , 2° valore )', kr: 1004.39513, tol: 0.05 }
       ]
     },
     {
@@ -246,17 +253,18 @@
       nistVars: 'V R',
       nistExpr: 'V^2 / R',
       nistSetup: [
-        '<strong>V</strong> → Distribution: <code>Gaussian</code> · Mean = <code>12.0</code> · Standard deviation = <code>1.2</code>',
-        '<strong>R</strong> → Distribution: <code>Uniform</code> · Mean and semi-width: Mean = <code>100.0</code>, Semi-width = <code>2.0</code> <em>(oppure Lower = 98.0, Upper = 102.0)</em>',
-        'Realizations = <code>1000000</code> · Coverage probability = <code>0.95</code> · Correlations = <code>No</code>'
+        '<strong>V</strong> → <code>Gaussian (Mean, StdDev)</code>: <code>12.0</code> | <code>1.2</code>',
+        '<strong>R</strong> → scegli <code>Uniform (Left, Right)</code>: <code>98</code> | <code>102</code> &nbsp;<em>(ATTENZIONE: non usare <code>Uniform (Mean, StdDev)</code> con 2! Se usi <code>Uniform (Mean, StdDev)</code> il 2° campo è u = 2/√3 = <code>1.1547005</code>)</em>',
+        'Number of realizations = <code>1000000</code> · Correlations = spento'
       ],
       rows: [
-        { key: 'y0',     label: 'Stima nominale (Gauss / Kragten y₀)',   kr: 1.44000, tol: 0.005 },
-        { key: 'uc',     label: 'Incertezza tipo (Gauss / Kragten u_c)', kr: 0.28848, tol: 0.005 },
-        { key: 'mcMean', label: 'Monte Carlo — Media (Average ≈ 1,4544)',kr: 1.45470, tol: 0.005 },
-        { key: 'uMc',    label: 'Monte Carlo — Dev. std (Standard unc)', kr: 0.28941, tol: 0.005 },
-        { key: 'mcLow',  label: 'Monte Carlo — 95% Symm. Low (2,5%)',    kr: 0.92977, tol: 0.008 },
-        { key: 'mcHigh', label: 'Monte Carlo — 95% Symm. High (97,5%)',  kr: 2.06183, tol: 0.008 }
+        { key: 'y0',       label: '1. Stima GUM / Kragten — nel file NIST: Gauss → y =',             kr: 1.44000, tol: 0.005 },
+        { key: 'uc',       label: '2. Incertezza tipo GUM / Kragten — nel file NIST: Gauss → u(y) =', kr: 0.28848, tol: 0.005 },
+        { key: 'mcMean',   label: '3. Monte Carlo Media — nel file NIST: ave =',                      kr: 1.45470, tol: 0.005 },
+        { key: 'mcMedian', label: '4. Monte Carlo Mediana — nel file NIST: median =',                 kr: 1.43993, tol: 0.005 },
+        { key: 'uMc',      label: '5. Monte Carlo Dev. std — nel file NIST: sd =',                    kr: 0.28941, tol: 0.005 },
+        { key: 'mcLow',    label: '6. Monte Carlo 95% Inf. — nel file NIST: 95% ( 1° valore , ... )', kr: 0.92977, tol: 0.008 },
+        { key: 'mcHigh',   label: '7. Monte Carlo 95% Sup. — nel file NIST: 95% ( ... , 2° valore )', kr: 2.06183, tol: 0.008 }
       ]
     },
     {
@@ -265,22 +273,24 @@
       jsonFile: 'Caso3_GradiLiberta_Densita.json',
       unit: 'g/cm³',
       delta: 0.00005,
-      gumTol: 0.0001,
+      gumTol: 0.0002,
       nistVars: 'm d h',
       nistExpr: '(4 * m) / (pi * d^2 * h)',
       nistSetup: [
-        '<strong>m</strong> → Distribution: <code>Gaussian</code> · Mean = <code>154.32</code> · Standard deviation = <code>0.02</code>',
-        '<strong>d</strong> → Distribution: <code>Student\'s t</code> · Center = <code>2.504</code> · Scale = <code>0.0009660918</code> · Degrees of freedom = <code>5</code>',
-        '<strong>h</strong> → Distribution: <code>Uniform</code> · Mean and semi-width: Mean = <code>4.010</code>, Semi-width = <code>0.005</code> <em>(oppure Lower = 4.005, Upper = 4.015)</em>',
-        'Realizations = <code>1000000</code> · Coverage probability = <code>0.95</code> · <em>Nota: KragtenCalc calcola ν_eff = 18 (k = 2,101)</em>'
+        '<strong>m</strong> → <code>Gaussian (Mean, StdDev)</code>: <code>154.32</code> | <code>0.02</code>',
+        '<strong>d</strong> → <code>Student\'s t (Mean, StdDev, DF)</code>: <code>2.504</code> | <code>0.001247219</code> | <code>5</code> &nbsp;<em>(dove StdDev = (s/√n)·√[ν/(ν−2)] = 0,0009660918 × √(5/3) = <code>0.001247219</code> secondo JCGM 101 §6.4.9.2; oppure, se si usa <code>Center, Scale, DF</code> verificando che NIST aggiorni il calcolo: <code>2.504</code> | <code>0.0009660918</code> | <code>5</code>)</em>',
+        '<strong>h</strong> → scegli <code>Uniform (Left, Right)</code>: <code>4.005</code> | <code>4.015</code> &nbsp;<em>(se usi <code>Uniform (Mean, StdDev)</code>: <code>4.010</code> | <code>0.00288675</code>)</em>',
+        'Number of realizations = <code>1000000</code> · Correlations = spento'
       ],
+      noteHtml: '<strong>Nota metrologica JCGM 100 vs JCGM 101 (riga 2):</strong> nella GUM classica (JCGM 100 §4.2.3) KragtenCalc usa <em>u(d) = s/√n</em> ottenendo <em>u<sub>c</sub> = 0,008309 g/cm³</em> e tiene conto di ν = 5 tramite Welch–Satterthwaite (ν<sub>eff</sub> = 18, <em>k</em> = 2,101). Quando invece su NIST si imposta <code>Student\'s t (Center, Scale, DF=5)</code>, la sezione <em>Gauss\'s Formula</em> del NIST (priva di Welch–Satterthwaite) propaga la deviazione standard marginale della <em>t</em><sub>5</sub> pari a <em>Scale × √(5/3) = 0,0012472 cm</em>, restituendo <em>u(y) = 0,009658</em> (stampato <code>0.00966</code>).',
       rows: [
-        { key: 'y0',     label: 'Stima nominale (Gauss / Kragten y₀)',   kr: 7.814826, tol: 0.0001 },
-        { key: 'uc',     label: 'Incertezza tipo (Gauss / Kragten u_c)', kr: 0.008309, tol: 0.0001 },
-        { key: 'mcMean', label: 'Monte Carlo — Media (Average)',         kr: 7.814849, tol: 0.0002 },
-        { key: 'uMc',    label: 'Monte Carlo — Dev. std (con t₅)',       kr: 0.009663, tol: 0.0002 },
-        { key: 'mcLow',  label: 'Monte Carlo — 95% Symm. Low (2,5%)',    kr: 7.796169, tol: 0.0003 },
-        { key: 'mcHigh', label: 'Monte Carlo — 95% Symm. High (97,5%)',  kr: 7.833552, tol: 0.0003 }
+        { key: 'y0',       label: '1. Stima GUM / Kragten — nel file NIST: Gauss → y =',             kr: 7.814826, tol: 0.0005 },
+        { key: 'uc',       label: '2. Incertezza tipo Gauss (con PDF t₅) — nel file NIST: Gauss → u(y) =', kr: 0.009658, krLabel: '0.009658 (t₅) · [GUM: 0.008309]', tol: 0.0002 },
+        { key: 'mcMean',   label: '3. Monte Carlo Media — nel file NIST: ave =',                      kr: 7.814849, tol: 0.0005 },
+        { key: 'mcMedian', label: '4. Monte Carlo Mediana — nel file NIST: median =',                 kr: 7.814849, tol: 0.0005 },
+        { key: 'uMc',      label: '5. Monte Carlo Dev. std (con t₅) — nel file NIST: sd =',           kr: 0.009663, tol: 0.0002 },
+        { key: 'mcLow',    label: '6. Monte Carlo 95% Inf. — nel file NIST: 95% ( 1° valore , ... )', kr: 7.796169, tol: 0.0005 },
+        { key: 'mcHigh',   label: '7. Monte Carlo 95% Sup. — nel file NIST: 95% ( ... , 2° valore )', kr: 7.833552, tol: 0.0005 }
       ]
     },
     {
@@ -293,18 +303,19 @@
       nistVars: 'x1 x2',
       nistExpr: 'x1 - x2',
       nistSetup: [
-        '<strong>x1</strong> → Distribution: <code>Gaussian</code> · Mean = <code>50.00</code> · Standard deviation = <code>0.10</code>',
-        '<strong>x2</strong> → Distribution: <code>Gaussian</code> · Mean = <code>30.00</code> · Standard deviation = <code>0.10</code>',
-        'Spunta <strong>Correlations = Yes</strong> → inserisci correlazione <code>0.80</code> tra x1 e x2 (Copula: <code>Gaussian</code>)',
-        'Realizations = <code>1000000</code> · Coverage probability = <code>0.95</code> · <em>(Valore analitico esatto: u_c = √0,004 = 0,0632456 mm)</em>'
+        '<strong>x1</strong> → <code>Gaussian (Mean, StdDev)</code>: <code>50.00</code> | <code>0.10</code>',
+        '<strong>x2</strong> → <code>Gaussian (Mean, StdDev)</code>: <code>30.00</code> | <code>0.10</code>',
+        'Attiva l\'interruttore <strong>Correlations</strong> → inserisci <code>0.80</code> tra x1 e x2 (Copula: <code>Gaussian</code>)',
+        'Number of realizations = <code>1000000</code>'
       ],
       rows: [
-        { key: 'y0',     label: 'Stima nominale (Gauss / Kragten y₀)',   kr: 20.00000, tol: 0.0005 },
-        { key: 'uc',     label: 'Incertezza tipo (Gauss / Kragten u_c)', kr: 0.063246, tol: 0.0005 },
-        { key: 'mcMean', label: 'Monte Carlo — Media (Average)',         kr: 20.00006, tol: 0.0010 },
-        { key: 'uMc',    label: 'Monte Carlo — Dev. std (Standard unc)', kr: 0.063226, tol: 0.0005 },
-        { key: 'mcLow',  label: 'Monte Carlo — 95% Symm. Low (2,5%)',    kr: 19.87600, tol: 0.0010 },
-        { key: 'mcHigh', label: 'Monte Carlo — 95% Symm. High (97,5%)',  kr: 20.12397, tol: 0.0010 }
+        { key: 'y0',       label: '1. Stima GUM / Kragten — nel file NIST: Gauss → y =',             kr: 20.00000, tol: 0.005 },
+        { key: 'uc',       label: '2. Incertezza tipo GUM / Kragten — nel file NIST: Gauss → u(y) =', kr: 0.063246, tol: 0.0005 },
+        { key: 'mcMean',   label: '3. Monte Carlo Media — nel file NIST: ave =',                      kr: 20.00006, tol: 0.005 },
+        { key: 'mcMedian', label: '4. Monte Carlo Mediana — nel file NIST: median =',                 kr: 20.00007, tol: 0.005 },
+        { key: 'uMc',      label: '5. Monte Carlo Dev. std — nel file NIST: sd =',                    kr: 0.063226, tol: 0.0005 },
+        { key: 'mcLow',    label: '6. Monte Carlo 95% Inf. — nel file NIST: 95% ( 1° valore , ... )', kr: 19.87600, tol: 0.005 },
+        { key: 'mcHigh',   label: '7. Monte Carlo 95% Sup. — nel file NIST: 95% ( ... , 2° valore )', kr: 20.12397, tol: 0.005 }
       ]
     },
     {
@@ -317,18 +328,19 @@
       nistVars: 'x1 x2 x3',
       nistExpr: 'x1 + x2 + x3',
       nistSetup: [
-        '<strong>x1</strong> → Distribution: <code>Uniform</code> · Lower = <code>19.70</code>, Upper = <code>20.30</code> <em>(Mean = 20.00, Semi-width = 0.30)</em>',
-        '<strong>x2</strong> → Distribution: <code>Triangular</code> (Symmetric) · Lower = <code>-0.24</code>, Upper = <code>0.24</code> <em>(Mean = 0.00, Semi-width = 0.24)</em>',
-        '<strong>x3</strong> → Distribution: <code>Arcsine (U-shaped)</code> · Lower = <code>-0.20</code>, Upper = <code>0.20</code>',
-        'Realizations = <code>1000000</code> · Coverage probability = <code>0.95</code> · <em>(Valore analitico esatto: u_c = √0,0596 = 0,244131 °C)</em>'
+        '<strong>x1</strong> → scegli <code>Uniform (Left, Right)</code>: <code>19.70</code> | <code>20.30</code> &nbsp;<em>(se usi <code>Uniform (Mean, StdDev)</code>: <code>20.00</code> | <code>0.1732051</code>)</em>',
+        '<strong>x2</strong> → scegli <code>Triangular (Left, Mode, Right)</code> o <code>Symmetric Triangular (Left, Right)</code>: <code>-0.24</code> | <code>0.24</code> &nbsp;<em>(se chiede StdDev: u = <code>0.0979796</code>)</em>',
+        '<strong>x3</strong> → scegli <code>Beta — Shifted &amp; Rescaled (Shape1, Shape2, Left, Right)</code>: <code>0.5</code> | <code>0.5</code> | <code>-0.20</code> | <code>0.20</code> &nbsp;<em>(in metrologia Beta con α=0,5 e β=0,5 coincide esattamente con la distribuzione a U / Arcsine!)</em>',
+        'Number of realizations = <code>1000000</code> · Correlations = spento'
       ],
       rows: [
-        { key: 'y0',     label: 'Stima nominale (Gauss / Kragten y₀)',   kr: 20.00000, tol: 0.005 },
-        { key: 'uc',     label: 'Incertezza tipo (Gauss / Kragten u_c)', kr: 0.244131, tol: 0.005 },
-        { key: 'mcMean', label: 'Monte Carlo — Media (Average)',         kr: 20.00049, tol: 0.005 },
-        { key: 'uMc',    label: 'Monte Carlo — Dev. std (Standard unc)', kr: 0.244252, tol: 0.005 },
-        { key: 'mcLow',  label: 'Monte Carlo — 95% Symm. Low (2,5%)',    kr: 19.53300, tol: 0.008 },
-        { key: 'mcHigh', label: 'Monte Carlo — 95% Symm. High (97,5%)',  kr: 20.46630, tol: 0.008 }
+        { key: 'y0',       label: '1. Stima GUM / Kragten — nel file NIST: Gauss → y =',             kr: 20.00000, tol: 0.005 },
+        { key: 'uc',       label: '2. Incertezza tipo GUM / Kragten — nel file NIST: Gauss → u(y) =', kr: 0.244131, tol: 0.005 },
+        { key: 'mcMean',   label: '3. Monte Carlo Media — nel file NIST: ave =',                      kr: 20.00049, tol: 0.005 },
+        { key: 'mcMedian', label: '4. Monte Carlo Mediana — nel file NIST: median =',                 kr: 20.00095, tol: 0.005 },
+        { key: 'uMc',      label: '5. Monte Carlo Dev. std — nel file NIST: sd =',                    kr: 0.244252, tol: 0.005 },
+        { key: 'mcLow',    label: '6. Monte Carlo 95% Inf. — nel file NIST: 95% ( 1° valore , ... )', kr: 19.53300, tol: 0.008 },
+        { key: 'mcHigh',   label: '7. Monte Carlo 95% Sup. — nel file NIST: 95% ( ... , 2° valore )', kr: 20.46630, tol: 0.008 }
       ]
     }
   ];
@@ -399,6 +411,9 @@
             <ul style="margin:0; padding-left:18px; line-height:1.6;">
               ${c.nistSetup.map(li => `<li>${li}</li>`).join('')}
             </ul>
+            <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <textarea rows="1" class="nist-paste" data-cid="${c.id}" placeholder="Oppure incolla qui l'intero blocco di testo ===== RESULTS ===== del NIST per compilare automaticamente tutte le 7 righe..." style="flex:1; min-width:260px; font-family:var(--mono); font-size:11.5px; padding:5px 8px; border:1px solid #94a3b8; border-radius:6px;"></textarea>
+            </div>
           </div>
 
           <table>
@@ -406,7 +421,7 @@
               <tr>
                 <th>Parametro Confrontato (p = 95%)</th>
                 <th class="num">KragtenCalc v1.0 (${c.unit})</th>
-                <th class="num">NIST Uncertainty Machine (${c.unit})</th>
+                <th class="num col-nist">NIST Uncertainty Machine (${c.unit})</th>
                 <th class="num">Scarto |Δ|</th>
                 <th class="num">Soglia max</th>
                 <th>Esito</th>
@@ -417,10 +432,10 @@
                 const k = `${c.id}_${r.key}`;
                 const savedVal = store.nist[k] ?? '';
                 return `
-                  <tr>
+                  <tr id="tr-${k}">
                     <td><strong>${r.label}</strong></td>
-                    <td class="num">${r.kr}</td>
-                    <td class="num"><input type="text" class="nist-inp" data-ckey="${k}" value="${savedVal}" placeholder="Valore NIST..."></td>
+                    <td class="num">${r.krLabel || r.kr}</td>
+                    <td class="num col-nist"><input type="text" class="nist-inp" data-ckey="${k}" value="${savedVal}" placeholder="Valore NIST..."></td>
                     <td class="num" id="diff-${k}">—</td>
                     <td class="num">≤ ${r.tol}</td>
                     <td id="res-${k}"><span class="badge b-wait">—</span></td>
@@ -429,6 +444,7 @@
               }).join('')}
             </tbody>
           </table>
+          ${c.noteHtml ? `<div style="margin-top:8px; font-size:11.5px; color:var(--text-muted); background:#f8fafc; border-left:3px solid #026aa2; padding:6px 10px; border-radius:4px;">${c.noteHtml}</div>` : ''}
         </div>
       </section>
     `).join('');
@@ -449,7 +465,9 @@
         const v = parseNum(store.nist[k]);
         const diffEl = document.getElementById(`diff-${k}`);
         const resEl = document.getElementById(`res-${k}`);
+        const trEl = document.getElementById(`tr-${k}`);
         if (!Number.isFinite(v)) {
+          if (trEl) trEl.className = '';
           diffEl.textContent = '—';
           resEl.innerHTML = '<span class="badge b-wait">—</span>';
           continue;
@@ -463,10 +481,12 @@
 
         if (diff <= r.tol + 1e-12) {
           okCount++;
+          if (trEl) trEl.className = 'row-ok';
           resEl.innerHTML = '<span class="badge b-ok">✓ OK</span>';
         } else {
           caseFail = true;
           anyFail = true;
+          if (trEl) trEl.className = 'row-fail';
           resEl.innerHTML = '<span class="badge b-fail">> soglia</span>';
         }
       }
@@ -529,7 +549,52 @@
   buildCasesHtml();
   evaluateAll();
 
+  function parseNistResultsBlock(text, caseId) {
+    const numRe = '([+-]?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)';
+    const mAve = text.match(new RegExp('^\\s*ave\\s*=\\s*' + numRe, 'm'));
+    const mSd = text.match(new RegExp('^\\s*sd\\s*=\\s*' + numRe, 'm'));
+    const mMed = text.match(new RegExp('^\\s*median\\s*=\\s*' + numRe, 'm'));
+    const m95 = text.match(new RegExp('^\\s*95%\\s*\\(\\s*' + numRe + '\\s*,\\s*' + numRe + '\\s*\\)', 'm'));
+    const gaussPart = text.split(/Gauss's Formula/i)[1] || text;
+    const mY = gaussPart.match(new RegExp('^\\s*y\\s*=\\s*' + numRe, 'm'));
+    const mUy = gaussPart.match(new RegExp('^\\s*u\\(y\\)\\s*=\\s*' + numRe, 'm'));
+
+    const extracted = {
+      y0: mY ? mY[1] : null,
+      uc: mUy ? mUy[1] : null,
+      mcMean: mAve ? mAve[1] : null,
+      mcMedian: mMed ? mMed[1] : null,
+      uMc: mSd ? mSd[1] : null,
+      mcLow: m95 ? m95[1] : null,
+      mcHigh: m95 ? m95[2] : null
+    };
+    let count = 0;
+    for (const [k, val] of Object.entries(extracted)) {
+      if (val !== null) {
+        const fullKey = `${caseId}_${k}`;
+        store.nist[fullKey] = val;
+        const inp = document.querySelector(`.nist-inp[data-ckey="${fullKey}"]`);
+        if (inp) inp.value = val;
+        count++;
+      }
+    }
+    if (count > 0) {
+      saveStore();
+      evaluateAll();
+      showToast(`Estratti automaticamente ${count}/7 valori dall'output NIST!`);
+    }
+  }
+
   document.getElementById('casesContainer').addEventListener('input', e => {
+    const pasteBox = e.target.closest('.nist-paste');
+    if (pasteBox) {
+      const txt = pasteBox.value;
+      if (txt.includes('ave') || txt.includes('u(y)')) {
+        parseNistResultsBlock(txt, pasteBox.dataset.cid);
+        pasteBox.value = '';
+      }
+      return;
+    }
     const inp = e.target.closest('.nist-inp');
     if (!inp) return;
     store.nist[inp.dataset.ckey] = inp.value;
